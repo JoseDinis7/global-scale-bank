@@ -1,0 +1,47 @@
+== Teste 10: alta disponibilidade (redundância e failover automático) ==
+
+-- 1. Topologia e replicação --
+  EUROPE: primária=node2-db réplica síncrona=['node2-db-b'] apps={'node2-europe': 'UP', 'node2-europe-b': 'UP'}
+  [PASSOU] EUROPE: uma primária, uma réplica SÍNCRONA e as duas aplicações activas
+  AMERICA: primária=node3-db réplica síncrona=['node3-db-b'] apps={'node3-america': 'UP', 'node3-america-b': 'UP'}
+  [PASSOU] AMERICA: uma primária, uma réplica SÍNCRONA e as duas aplicações activas
+  [PASSOU] Transferência replicada: saldos IGUAIS na primária e na réplica (leitura directa das duas BD) — GSB-US-200001=792.01,GSB-US-200002=3739.86,GSB-US-200003=0.00
+  [PASSOU] A réplica recusa escritas (hot standby, só leitura)
+
+-- 2. Falha da zona da PRIMÁRIA: docker compose stop node3-america node3-db --
+  HTTP 201 COMMITTED em 14.0 s — ok
+  [PASSOU] Transferência para a América FEITA com a zona node3-america/node3-db em baixo — 14.0 s
+  [PASSOU] Failover automático: node3-db-b promovida a PRIMÁRIA — sem primária durante 5.9 s
+  [PASSOU] Nenhum dado perdido (saldo do Bruno = anterior + crédito novo)
+  [PASSOU] Failover registado (ha_events, alertas, auditoria) — AMERICA: failover automático — node3-db-b promovida a PRIMÁRIA (sem primária durante 5.9s; promoção em 157 ms,
+
+-- 2b. A zona volta: docker compose start node3-america node3-db --
+  [PASSOU] node3-db regressou como RÉPLICA síncrona de node3-db-b (sem split-brain)
+  [PASSOU] Dados iguais nas duas instâncias após a ressincronização
+
+-- 3. Falha da zona da PRIMÁRIA: docker compose stop node3-america-b node3-db-b --
+  HTTP 201 COMMITTED em 19.3 s — ok
+  [PASSOU] Transferência para a América FEITA com a zona node3-america-b/node3-db-b em baixo — 19.3 s
+  [PASSOU] Failover automático: node3-db promovida a PRIMÁRIA — sem primária durante 8.3 s
+  [PASSOU] Nenhum dado perdido (saldo do Bruno = anterior + crédito novo)
+  [PASSOU] Failover registado (ha_events, alertas, auditoria) — AMERICA: failover automático — node3-db promovida a PRIMÁRIA (sem primária durante 8.3s; promoção em 260 ms, p
+
+-- 3b. A zona volta: docker compose start node3-america-b node3-db-b --
+  [PASSOU] node3-db-b regressou como RÉPLICA síncrona de node3-db (sem split-brain)
+  [PASSOU] Dados iguais nas duas instâncias após a ressincronização
+
+-- 5. Réplica em baixo: docker compose stop node3-db-b --
+  [PASSOU] A primária continua a aceitar escritas (passa a assíncrona) — 0.8 s
+  [PASSOU] Perda de redundância registada (WARNING)
+  [PASSOU] Réplica de volta e síncrona; replicação de novo SÍNCRONA, dados iguais
+
+-- 6. Split-brain provocado: promover node3-db-b à força (pg_promote) com a primária viva --
+  [PASSOU] Nó 1 detecta duas primárias e mantém node3-db; node3-db-b isolada (só leitura) — STANDBY
+  [PASSOU] As escritas continuam na primária correcta
+  [PASSOU] node3-db-b reiniciou-se sozinha, foi clonada de novo e voltou como réplica síncrona (auto-reparação)
+
+-- 7. Europa: aplicação da zona A em baixo (docker compose stop node2-europe) --
+  [PASSOU] Depósito na Europa servido pela réplica node2-europe-b
+  [PASSOU] O Nó 1 encaminhou para a réplica B — node2-europe-b
+
+== 10_alta_disponibilidade: 24/24 verificações passaram ==

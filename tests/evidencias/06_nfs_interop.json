@@ -1,0 +1,99 @@
+{
+  "gsb-node1-central": "nfs.gsb.local:/ /mnt/gsb-shared nfs4 rw,relatime,vers=4.2,rsize=524288,wsize=524288,namlen=255,acregmin=1,acregmax=1,acdirmin=1,acdirmax=1,soft,fatal_neterrors=ENETDOWN:ENETUNREACH,proto=tcp,timeo=20,retrans=1,sec=sys,clientaddr=172.28.0.10,local_lock=none,addr=172.28.0.12 0 0",
+  "gsb-node2-europe": "nfs.gsb.local:/ /mnt/gsb-shared nfs4 rw,relatime,vers=4.2,rsize=524288,wsize=524288,namlen=255,acregmin=1,acregmax=1,acdirmin=1,acdirmax=1,soft,fatal_neterrors=ENETDOWN:ENETUNREACH,proto=tcp,timeo=20,retrans=1,sec=sys,clientaddr=172.28.0.20,local_lock=none,addr=172.28.0.12 0 0",
+  "gsb-node3-america": "nfs.gsb.local:/ /mnt/gsb-shared nfs4 rw,relatime,vers=4.2,rsize=524288,wsize=524288,namlen=255,acregmin=1,acregmax=1,acdirmin=1,acdirmax=1,soft,fatal_neterrors=ENETDOWN:ENETUNREACH,proto=tcp,timeo=20,retrans=1,sec=sys,clientaddr=172.28.0.30,local_lock=none,addr=172.28.0.12 0 0",
+  "report_cross_read": {
+    "path": "reports/2026/11/20/relatorio-142227.json",
+    "sha256": "3ee84a7bf3c99a90822745ad83947490e8527d8f8036314be04fa9a48a939070",
+    "read_from_nodes": {
+      "node1-central": {
+        "node": "node1-central",
+        "path": "reports/2026/11/20/relatorio-142227.json",
+        "exists": true,
+        "size": 543,
+        "sha256": "3ee84a7bf3c99a90822745ad83947490e8527d8f8036314be04fa9a48a939070",
+        "preview": "{\n  \"report\": \"Relatório diário de operações\",\n  \"generated_at\": \"2026-11-20T14:22:27.669146+00:00\",\n  \"generated_by\": \"node1-central\",\n  \"transactions\": [\n    {\n      \"status\": \"COMMITTED\",\n      \"n\": 25,\n      \"total\": \"2639.78\"\n    },\n    {\n      \"status\": \"ABORTED\",\n      \"n\": 20,\n      \"total\": \"2758.32\"\n    }\n  ],\n  \"alerts_24h\": 9,\n  \"nodes\": {\n    \"node2-europe\": \"UP\",\n    \"node2-europ",
+        "mount": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        }
+      },
+      "node2-europe": {
+        "node": "node2-europe",
+        "path": "reports/2026/11/20/relatorio-142227.json",
+        "exists": true,
+        "size": 543,
+        "sha256": "3ee84a7bf3c99a90822745ad83947490e8527d8f8036314be04fa9a48a939070",
+        "preview": "{\n  \"report\": \"Relatório diário de operações\",\n  \"generated_at\": \"2026-11-20T14:22:27.669146+00:00\",\n  \"generated_by\": \"node1-central\",\n  \"transactions\": [\n    {\n      \"status\": \"COMMITTED\",\n      \"n\": 25,\n      \"total\": \"2639.78\"\n    },\n    {\n      \"status\": \"ABORTED\",\n      \"n\": 20,\n      \"total\": \"2758.32\"\n    }\n  ],\n  \"alerts_24h\": 9,\n  \"nodes\": {\n    \"node2-europe\": \"UP\",\n    \"node2-europ",
+        "mount": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        }
+      },
+      "node3-america": {
+        "node": "node3-america",
+        "path": "reports/2026/11/20/relatorio-142227.json",
+        "exists": true,
+        "size": 543,
+        "sha256": "3ee84a7bf3c99a90822745ad83947490e8527d8f8036314be04fa9a48a939070",
+        "preview": "{\n  \"report\": \"Relatório diário de operações\",\n  \"generated_at\": \"2026-11-20T14:22:27.669146+00:00\",\n  \"generated_by\": \"node1-central\",\n  \"transactions\": [\n    {\n      \"status\": \"COMMITTED\",\n      \"n\": 25,\n      \"total\": \"2639.78\"\n    },\n    {\n      \"status\": \"ABORTED\",\n      \"n\": 20,\n      \"total\": \"2758.32\"\n    }\n  ],\n  \"alerts_24h\": 9,\n  \"nodes\": {\n    \"node2-europe\": \"UP\",\n    \"node2-europ",
+        "mount": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        }
+      }
+    },
+    "consistent_across_nodes": true
+  },
+  "nfs_tree_sample": [
+    "reports/concorrencia-991c75e4.log",
+    "reports/teste-bd135f9c.txt",
+    "audit/2026/11/20/node1-central-admin.log",
+    "reports/2026/11/20/relatorio-142227.json",
+    "audit/2026/11/20/node1-central-auth.log",
+    "audit/2026/11/20/node1-central-2pc.log",
+    "audit/2026/11/20/node1-central-transactions.log",
+    "audit/2026/11/20/node2-europe-2pc.log",
+    "audit/2026/11/20/node3-america-2pc.log",
+    "audit/2026/11/20/node3-america-b-admin.log",
+    "audit/2026/11/20/node3-america-admin.log",
+    "audit/2026/11/20/node3-america-b-2pc.log",
+    "audit/2026/11/20/node1-central-system.log",
+    "audit/2026/11/20/node1-central-transfer.log",
+    "audit/2026/11/20/node3-america-b-system.log",
+    "audit/2026/11/20/node3-america-system.log",
+    "audit/2026/11/20/node2-europe-security.log",
+    "audit/2026/11/20/node1-central-security.log",
+    "audit/2026/11/20/node3-america-security.log",
+    "audit/2026/11/20/node2-europe-admin.log",
+    "audit/2026/11/20/node2-europe-b-system.log",
+    "audit/2026/11/20/node2-europe-system.log",
+    "receipts/2026/11/20/comprovativo-5f9762ce-8798-4356-9961-b694e38b663c.pdf",
+    ".probe"
+  ],
+  "python_to_java": {
+    "http_status": 200,
+    "latency_ms": 50.4,
+    "request_xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><validationRequest><accountNumber>GSB-EU-100001</accountNumber><holderName>Ana Silva</holderName><requestedBy>node1-central</requestedBy></validationRequest>",
+    "response_xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><validationResponse><accountNumber>GSB-EU-100001</accountNumber><valid>false</valid><holderNameMatch>false</holderNameMatch><nameCheck></nameCheck><bank>Global-Scale Bank</bank><currency></currency><status></status><reason>Conta pertence ao Global-Scale Bank, não ao banco parceiro</reason><validatedBy>legacy-java</validatedBy><timestamp>2026-11-20T14:22:33.830103008Z</timestamp></validationResponse>",
+    "response": {
+      "accountNumber": "GSB-EU-100001",
+      "valid": "false",
+      "holderNameMatch": "false",
+      "nameCheck": "",
+      "bank": "Global-Scale Bank",
+      "currency": "",
+      "status": "",
+      "reason": "Conta pertence ao Global-Scale Bank, não ao banco parceiro",
+      "validatedBy": "legacy-java",
+      "timestamp": "2026-11-20T14:22:33.830103008Z"
+    }
+  },
+  "java_to_python": "[Java -> Python] POST /api/auth/login -> HTTP 200\n[Java -> Python] JWT recebido (750 caracteres)\n[Java -> Python] GET /api/client/accounts -> HTTP 200\nResposta JSON: [{\"id\":\"aaaaaaaa-0000-0000-0000-000000000001\",\"account_number\":\"GSB-EU-100001\",\"user_id\":\"11111111-1111-1111-1111-000000000001\",\"region\":\"EUROPE\",\"currency\":\"EUR\",\"balance\":\"801.08\",\"reserved\":\"0.00\",\"available\":\"801.08\",\"status\":\"ACTIVE\",\"created_at\":\"2026-11-20T14:19:38.716234+00:00\",\"updated_at\":\"2026-11-20T14:22:24.948395+00:00\"}]"
+}

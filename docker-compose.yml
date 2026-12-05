@@ -1,0 +1,641 @@
+# =============================================================================
+# Global-Scale Bank — topologia distribuída de 3 nós lógicos
+#
+#  NÓ 1 (Central/Coordenador): node1-central (API+Auth+2PC+Frontend), node1-db, nfs-server
+#  NÓ 2 (Europa)             : node2-europe (serviço regional), node2-db
+#  NÓ 3 (América)            : node3-america (serviço regional), node3-db
+#  Banco parceiro (Java)     : legacy-java
+#
+#  Rede privada gsb-net 172.28.0.0/24 com IPs fixos e nomes DNS internos.
+#  Uso:  docker compose up -d --build     (ver README.md)
+# =============================================================================
+name: global-scale-bank
+
+x-db-common: &db-common
+  image: postgres:16-alpine
+  restart: unless-stopped
+  mem_limit: 256m
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
+# BD central (Nó 1): copia o certificado TLS com as permissões exigidas pelo PostgreSQL
+# (0600, dono postgres) e arranca com ssl=on.
+x-db-tls-command: &db-tls-command
+  command:
+    - sh
+    - -c
+    - >-
+      cp /certs/server.crt /certs/server.key /certs/ca.crt /var/lib/postgresql/ &&
+      chown postgres:postgres /var/lib/postgresql/server.* /var/lib/postgresql/ca.crt &&
+      chmod 600 /var/lib/postgresql/server.key &&
+      exec docker-entrypoint.sh postgres -c ssl=on
+      -c ssl_cert_file=/var/lib/postgresql/server.crt
+      -c ssl_key_file=/var/lib/postgresql/server.key
+      -c ssl_ca_file=/var/lib/postgresql/ca.crt
+      -c ssl_min_protocol_version=TLSv1.2
+      -c log_connections=on
+
+# BD regionais (Nós 2 e 3): duas instâncias por região (zona A e zona B) com replicação em
+# streaming síncrona por TLS. O script decide no arranque se a instância é primária ou réplica.
+x-db-ha-command: &db-ha-command
+  command: ["sh", "-c", "sed 's/\\r$$//' /ha/ha_entrypoint.sh > /tmp/ha.sh && exec sh /tmp/ha.sh"]
+
+x-nfs-client: &nfs-client
+  mem_limit: 256m
+  # Necessário para o contentor executar "mount -t nfs4" (cliente NFS do kernel)
+  privileged: true
+
+services:
+  # ---------------------------------------------------------------- arranque
+  certgen:
+    # python:3.12-slim já traz o openssl (e já é usada pelos nós): não é preciso descarregar nada
+    image: python:3.12-slim
+    container_name: gsb-certgen
+    command: ["sh", "-c", "sed 's/\\r$$//' /scripts/gen_certs.sh > /tmp/gen.sh && sh /tmp/gen.sh"]
+    environment:
+      LEGACY_KEYSTORE_PASSWORD: ${LEGACY_KEYSTORE_PASSWORD:?defina no .env}
+    volumes:
+      - ./security/gen_certs.sh:/scripts/gen_certs.sh:ro
+      - ./certificates:/certs
+    restart: "no"
+
+  nfs-kmod:
+    # Carrega o módulo nfsd no kernel do host Docker (Docker Desktop/WSL2 não o carrega por
+    # omissão). Fica em execução com restart automático para voltar a carregar o módulo
+    # sempre que o Docker reinicia.
+    image: alpine:3.20
+    container_name: gsb-nfs-kmod
+    privileged: true
+    pid: host
+    restart: unless-stopped
+    command: ["nsenter", "-t", "1", "-m", "-u", "-n", "-i", "sh", "-c",
+              "modprobe nfsd 2>/dev/null; modprobe nfs 2>/dev/null; grep -q nfsd /proc/filesystems && echo 'nfsd disponível' || echo 'AVISO: nfsd indisponível'; exec sleep 2147483647"]
+
+  # ---------------------------------------------------------------- NÓ 1
+  nfs-server:
+    image: erichough/nfs-server:2.2.1
+    container_name: gsb-nfs-server
+    hostname: nfs-server
+    privileged: true
+    restart: unless-stopped
+    environment:
+      NFS_EXPORT_0: "/export 172.28.0.0/24(rw,fsid=0,sync,no_subtree_check,no_root_squash)"
+      NFS_DISABLE_VERSION_3: "1"
+    volumes:
+      - nfs-export:/export
+    depends_on:
+      nfs-kmod: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.12
+        aliases: [nfs.gsb.local]
+
+  node1-db:
+    <<: [*db-common, *db-tls-command]
+    container_name: gsb-node1-db
+    hostname: node1-db
+    environment:
+      POSTGRES_DB: gsb_central
+      POSTGRES_USER: gsb_central
+      POSTGRES_PASSWORD: ${CENTRAL_DB_PASSWORD:?defina no .env}
+    volumes:
+      - node1-db-data:/var/lib/postgresql/data
+      - ./certificates/node1-db:/certs:ro
+      - ./database/common/00_ssl_only.sh:/docker-entrypoint-initdb.d/00_ssl_only.sh:ro
+      - ./database/central/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/central/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.11
+        aliases: [db.node1.gsb.local]
+
+  node1-central:
+    <<: *nfs-client
+    build: { context: ., dockerfile: node1/Dockerfile }
+    image: gsb/node1-central:1.0
+    container_name: gsb-node1-central
+    hostname: node1-central
+    restart: unless-stopped
+    environment:
+      NODE_NAME: node1-central
+      DB_HOST: node1-db
+      DB_NAME: gsb_central
+      DB_USER: gsb_central
+      DB_PASSWORD: ${CENTRAL_DB_PASSWORD}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
+      NODE2_URL: https://node2-europe:8443
+      NODE3_URL: https://node3-america:8443
+      LEGACY_URL: https://legacy-java:8446
+      INTERBANK_HMAC_SECRET: ${INTERBANK_HMAC_SECRET:?defina INTERBANK_HMAC_SECRET no .env (scripts/setup.ps1 ou setup.sh)}
+      NFS_SERVER: nfs.gsb.local
+      NFS_MOUNT: /mnt/gsb-shared
+      CERT_DIR: /certs
+    volumes:
+      - ./certificates/node1:/certs:ro
+      - ./frontend:/srv/frontend:ro
+    ports:
+      - "8443:8443"
+    depends_on:
+      node1-db: { condition: service_healthy }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.10
+        aliases: [node1.gsb.local]
+
+  # ---------------------------------------------------------------- NÓ 2 EUROPA
+  # Duas réplicas (zona A e zona B). Cada uma tem a sua aplicação e a sua BD; a BD da zona B é
+  # uma réplica síncrona da primária. Se a zona A falhar, o Nó 1 promove a zona B (failover).
+  node2-db:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node2-db
+    labels: { gsb.node: europa }
+    hostname: node2-db
+    environment:
+      POSTGRES_DB: gsb_europe
+      POSTGRES_USER: gsb_europe
+      POSTGRES_PASSWORD: ${EUROPE_DB_PASSWORD:?defina no .env}
+      HA_NAME: node2-db
+      HA_PEER: node2-db-b
+      HA_PEER_ADDR: 172.28.0.23
+      HA_INITIAL_ROLE: primary
+    volumes:
+      - node2-db-data:/var/lib/postgresql/data
+      - ./certificates/node2-db:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+      - ./database/common/00_ssl_only.sh:/docker-entrypoint-initdb.d/00_ssl_only.sh:ro
+      - ./database/regional/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/europe/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.21
+        aliases: [db.node2.gsb.local]
+
+  node2-db-b:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node2-db-b
+    labels: { gsb.node: africa }
+    hostname: node2-db-b
+    environment:
+      POSTGRES_DB: gsb_europe
+      POSTGRES_USER: gsb_europe
+      POSTGRES_PASSWORD: ${EUROPE_DB_PASSWORD}
+      HA_NAME: node2-db-b
+      HA_PEER: node2-db
+      HA_PEER_ADDR: 172.28.0.21
+      HA_INITIAL_ROLE: standby
+    volumes:
+      - node2-db-b-data:/var/lib/postgresql/data
+      - ./certificates/node2-db-b:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.23
+        aliases: [db-b.node2.gsb.local]
+
+  node2-europe:
+    <<: *nfs-client
+    build: { context: ., dockerfile: regional_service/Dockerfile }
+    image: gsb/regional-service:1.0
+    container_name: gsb-node2-europe
+    labels: { gsb.node: europa }
+    hostname: node2-europe
+    restart: unless-stopped
+    env_file: [./node2_europe/node.env]
+    environment:
+      DB_PASSWORD: ${EUROPE_DB_PASSWORD}
+    volumes:
+      - ./certificates/node2:/certs:ro
+    ports:
+      - "8444:8443"
+    depends_on:
+      node2-db: { condition: service_healthy }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.20
+        aliases: [node2.gsb.local]
+
+  node2-europe-b:
+    <<: *nfs-client
+    image: gsb/regional-service:1.0
+    container_name: gsb-node2-europe-b
+    labels: { gsb.node: africa }
+    hostname: node2-europe-b
+    restart: unless-stopped
+    env_file: [./node2_europe/node.env]
+    environment:
+      NODE_NAME: node2-europe-b
+      DB_PASSWORD: ${EUROPE_DB_PASSWORD}
+    volumes:
+      - ./certificates/node2b:/certs:ro
+    ports:
+      - "8447:8443"
+    depends_on:
+      node2-europe: { condition: service_started }
+      node2-db-b: { condition: service_started }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.22
+        aliases: [node2b.gsb.local]
+
+  # ---------------------------------------------------------------- NÓ 3 AMÉRICA
+  # Duas réplicas (zona A e zona B). Cada uma tem a sua aplicação e a sua BD; a BD da zona B é
+  # uma réplica síncrona da primária. Se a zona A falhar, o Nó 1 promove a zona B (failover).
+  node3-db:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node3-db
+    labels: { gsb.node: america }
+    hostname: node3-db
+    environment:
+      POSTGRES_DB: gsb_america
+      POSTGRES_USER: gsb_america
+      POSTGRES_PASSWORD: ${AMERICA_DB_PASSWORD:?defina no .env}
+      HA_NAME: node3-db
+      HA_PEER: node3-db-b
+      HA_PEER_ADDR: 172.28.0.33
+      HA_INITIAL_ROLE: primary
+    volumes:
+      - node3-db-data:/var/lib/postgresql/data
+      - ./certificates/node3-db:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+      - ./database/common/00_ssl_only.sh:/docker-entrypoint-initdb.d/00_ssl_only.sh:ro
+      - ./database/regional/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/america/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.31
+        aliases: [db.node3.gsb.local]
+
+  node3-db-b:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node3-db-b
+    labels: { gsb.node: europa }
+    hostname: node3-db-b
+    environment:
+      POSTGRES_DB: gsb_america
+      POSTGRES_USER: gsb_america
+      POSTGRES_PASSWORD: ${AMERICA_DB_PASSWORD}
+      HA_NAME: node3-db-b
+      HA_PEER: node3-db
+      HA_PEER_ADDR: 172.28.0.31
+      HA_INITIAL_ROLE: standby
+    volumes:
+      - node3-db-b-data:/var/lib/postgresql/data
+      - ./certificates/node3-db-b:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.33
+        aliases: [db-b.node3.gsb.local]
+
+  node3-america:
+    <<: *nfs-client
+    build: { context: ., dockerfile: regional_service/Dockerfile }   # mesma imagem do Nó 2
+    image: gsb/regional-service:1.0
+    container_name: gsb-node3-america
+    labels: { gsb.node: america }
+    hostname: node3-america
+    restart: unless-stopped
+    env_file: [./node3_america/node.env]
+    environment:
+      DB_PASSWORD: ${AMERICA_DB_PASSWORD}
+    volumes:
+      - ./certificates/node3:/certs:ro
+    ports:
+      - "8445:8443"
+    depends_on:
+      node3-db: { condition: service_healthy }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.30
+        aliases: [node3.gsb.local]
+
+  node3-america-b:
+    <<: *nfs-client
+    image: gsb/regional-service:1.0
+    container_name: gsb-node3-america-b
+    labels: { gsb.node: europa }
+    hostname: node3-america-b
+    restart: unless-stopped
+    env_file: [./node3_america/node.env]
+    environment:
+      NODE_NAME: node3-america-b
+      DB_PASSWORD: ${AMERICA_DB_PASSWORD}
+    volumes:
+      - ./certificates/node3b:/certs:ro
+    ports:
+      - "8448:8443"
+    depends_on:
+      node3-america: { condition: service_started }
+      node3-db-b: { condition: service_started }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.32
+        aliases: [node3b.gsb.local]
+
+  # ---------------------------------------------------------------- NÓ 4 ÁFRICA
+  # Duas réplicas (zona A e zona B). Cada uma tem a sua aplicação e a sua BD; a BD da zona B é
+  # uma réplica síncrona da primária. Se a zona A falhar, o Nó 1 promove a zona B (failover).
+  node4-db:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node4-db
+    labels: { gsb.node: africa }
+    hostname: node4-db
+    environment:
+      POSTGRES_DB: gsb_africa
+      POSTGRES_USER: gsb_africa
+      POSTGRES_PASSWORD: ${AFRICA_DB_PASSWORD:-${AMERICA_DB_PASSWORD}}
+      HA_NAME: node4-db
+      HA_PEER: node4-db-b
+      HA_PEER_ADDR: 172.28.0.53
+      HA_INITIAL_ROLE: primary
+    volumes:
+      - node4-db-data:/var/lib/postgresql/data
+      - ./certificates/node4-db:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+      - ./database/common/00_ssl_only.sh:/docker-entrypoint-initdb.d/00_ssl_only.sh:ro
+      - ./database/regional/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./database/africa/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.51
+        aliases: [db.node4.gsb.local]
+
+  node4-db-b:
+    <<: [*db-common, *db-ha-command]
+    container_name: gsb-node4-db-b
+    labels: { gsb.node: america }
+    hostname: node4-db-b
+    environment:
+      POSTGRES_DB: gsb_africa
+      POSTGRES_USER: gsb_africa
+      POSTGRES_PASSWORD: ${AFRICA_DB_PASSWORD:-${AMERICA_DB_PASSWORD}}
+      HA_NAME: node4-db-b
+      HA_PEER: node4-db
+      HA_PEER_ADDR: 172.28.0.51
+      HA_INITIAL_ROLE: standby
+    volumes:
+      - node4-db-b-data:/var/lib/postgresql/data
+      - ./certificates/node4-db-b:/certs:ro
+      - ./database/common/ha_entrypoint.sh:/ha/ha_entrypoint.sh:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.53
+        aliases: [db-b.node4.gsb.local]
+
+  node4-africa:
+    <<: *nfs-client
+    image: gsb/regional-service:1.0
+    container_name: gsb-node4-africa
+    labels: { gsb.node: africa }
+    hostname: node4-africa
+    restart: unless-stopped
+    env_file: [./node4_africa/node.env]
+    environment:
+      DB_PASSWORD: ${AFRICA_DB_PASSWORD:-${AMERICA_DB_PASSWORD}}
+    volumes:
+      - ./certificates/node4:/certs:ro
+    ports:
+      - "8449:8443"
+    depends_on:
+      node4-db: { condition: service_healthy }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.50
+        aliases: [node4.gsb.local]
+
+  node4-africa-b:
+    <<: *nfs-client
+    image: gsb/regional-service:1.0
+    container_name: gsb-node4-africa-b
+    labels: { gsb.node: america }
+    hostname: node4-africa-b
+    restart: unless-stopped
+    env_file: [./node4_africa/node.env]
+    environment:
+      NODE_NAME: node4-africa-b
+      DB_PASSWORD: ${AFRICA_DB_PASSWORD:-${AMERICA_DB_PASSWORD}}
+    volumes:
+      - ./certificates/node4b:/certs:ro
+    ports:
+      - "8450:8443"
+    depends_on:
+      node4-africa: { condition: service_started }
+      node4-db-b: { condition: service_started }
+      nfs-server: { condition: service_started }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.52
+        aliases: [node4b.gsb.local]
+
+  # ---------------------------------------------------------------- QUÓRUM etcd
+  # Um membro em cada nó regional. A liderança (primária) de cada região fica registada no etcd e
+  # só pode mudar com maioria (2 de 3): um nó isolado nunca consegue tornar-se primário.
+  etcd-europe:
+    image: quay.io/coreos/etcd:v3.5.17
+    container_name: gsb-etcd-europe
+    hostname: etcd-europe
+    labels: { gsb.node: europa }
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - etcd
+      - --name=etcd-europe
+      - --data-dir=/etcd-data
+      - --listen-client-urls=https://0.0.0.0:2379
+      - --advertise-client-urls=https://172.28.0.24:2379
+      - --listen-peer-urls=https://0.0.0.0:2380
+      - --initial-advertise-peer-urls=https://172.28.0.24:2380
+      - --initial-cluster=etcd-europe=https://172.28.0.24:2380,etcd-africa=https://172.28.0.54:2380,etcd-america=https://172.28.0.34:2380
+      - --initial-cluster-token=gsb-etcd
+      - --initial-cluster-state=new
+      - --cert-file=/certs/server.crt
+      - --key-file=/certs/server.key
+      - --trusted-ca-file=/certs/ca.crt
+      - --peer-cert-file=/certs/server.crt
+      - --peer-key-file=/certs/server.key
+      - --peer-trusted-ca-file=/certs/ca.crt
+      - --peer-client-cert-auth=true
+      - --heartbeat-interval=200
+      - --election-timeout=2000
+    volumes:
+      - etcd-europe-data:/etcd-data
+      - ./certificates/etcd-europe:/certs:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.24
+
+  etcd-africa:
+    image: quay.io/coreos/etcd:v3.5.17
+    container_name: gsb-etcd-africa
+    hostname: etcd-africa
+    labels: { gsb.node: africa }
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - etcd
+      - --name=etcd-africa
+      - --data-dir=/etcd-data
+      - --listen-client-urls=https://0.0.0.0:2379
+      - --advertise-client-urls=https://172.28.0.54:2379
+      - --listen-peer-urls=https://0.0.0.0:2380
+      - --initial-advertise-peer-urls=https://172.28.0.54:2380
+      - --initial-cluster=etcd-europe=https://172.28.0.24:2380,etcd-africa=https://172.28.0.54:2380,etcd-america=https://172.28.0.34:2380
+      - --initial-cluster-token=gsb-etcd
+      - --initial-cluster-state=new
+      - --cert-file=/certs/server.crt
+      - --key-file=/certs/server.key
+      - --trusted-ca-file=/certs/ca.crt
+      - --peer-cert-file=/certs/server.crt
+      - --peer-key-file=/certs/server.key
+      - --peer-trusted-ca-file=/certs/ca.crt
+      - --peer-client-cert-auth=true
+      - --heartbeat-interval=200
+      - --election-timeout=2000
+    volumes:
+      - etcd-africa-data:/etcd-data
+      - ./certificates/etcd-africa:/certs:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.54
+
+  etcd-america:
+    image: quay.io/coreos/etcd:v3.5.17
+    container_name: gsb-etcd-america
+    hostname: etcd-america
+    labels: { gsb.node: america }
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - etcd
+      - --name=etcd-america
+      - --data-dir=/etcd-data
+      - --listen-client-urls=https://0.0.0.0:2379
+      - --advertise-client-urls=https://172.28.0.34:2379
+      - --listen-peer-urls=https://0.0.0.0:2380
+      - --initial-advertise-peer-urls=https://172.28.0.34:2380
+      - --initial-cluster=etcd-europe=https://172.28.0.24:2380,etcd-africa=https://172.28.0.54:2380,etcd-america=https://172.28.0.34:2380
+      - --initial-cluster-token=gsb-etcd
+      - --initial-cluster-state=new
+      - --cert-file=/certs/server.crt
+      - --key-file=/certs/server.key
+      - --trusted-ca-file=/certs/ca.crt
+      - --peer-cert-file=/certs/server.crt
+      - --peer-key-file=/certs/server.key
+      - --peer-trusted-ca-file=/certs/ca.crt
+      - --peer-client-cert-auth=true
+      - --heartbeat-interval=200
+      - --election-timeout=2000
+    volumes:
+      - etcd-america-data:/etcd-data
+      - ./certificates/etcd-america:/certs:ro
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.34
+
+  # ---------------------------------------------------------------- Controlador de laboratório
+  # Liga/desliga os nós (grupos de contentores com a etiqueta gsb.node) a pedido do administrador,
+  # através do painel. Só aceita JWT de ADMIN e só actua sobre contentores dos 3 nós regionais.
+  # Usa o socket do Docker: funcionalidade de LABORATÓRIO, não de produção.
+  lab-controller:
+    image: gsb/node1-central:1.0
+    container_name: gsb-lab-controller
+    hostname: lab-controller
+    restart: unless-stopped
+    mem_limit: 160m
+    entrypoint: []
+    healthcheck: { disable: true }
+    command: ["sh", "-c", "cd /srv && uvicorn labctl.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile /certs/server.key --ssl-certfile /certs/server.crt"]
+    environment:
+      CERT_DIR: /certs
+      PYTHONPATH: /srv/common:/srv
+    volumes:
+      - ./certificates/labctl:/certs:ro
+      - ./labctl:/srv/labctl:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.13
+
+  # ---------------------------------------------------------------- Java legado
+  legacy-java:
+    build: { context: ., dockerfile: legacy_java/Dockerfile }
+    image: gsb/legacy-java:1.0
+    container_name: gsb-legacy-java
+    hostname: legacy-java
+    restart: unless-stopped
+    environment:
+      PORT: "8446"
+      CERT_DIR: /certs
+      LEGACY_KEYSTORE_PASSWORD: ${LEGACY_KEYSTORE_PASSWORD}
+      # Rede interbancária: entrega Parceiro -> GSB (outbox) assinada com HMAC-SHA256
+      GSB_URL: https://node1-central:8443
+      INTERBANK_HMAC_SECRET: ${INTERBANK_HMAC_SECRET:?defina INTERBANK_HMAC_SECRET no .env (scripts/setup.ps1 ou setup.sh)}
+      DATA_DIR: /data
+      HOLD_TTL_SECONDS: "120"
+      QUOTE_TTL_SECONDS: "120"
+      OUTBOX_RETRY_SECONDS: "10"
+    volumes:
+      - ./certificates/legacy:/certs:ro
+      - legacy-data:/data           # journal append-only do livro-razão (event sourcing)
+    ports:
+      - "8446:8446"
+    depends_on:
+      certgen: { condition: service_completed_successfully }
+    networks:
+      gsb-net:
+        ipv4_address: 172.28.0.40
+        aliases: [legacy.gsb.local]
+
+networks:
+  gsb-net:
+    name: gsb-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+
+volumes:
+  node1-db-data:
+  node2-db-data:
+  node2-db-b-data:
+  node3-db-data:
+  node3-db-b-data:
+  node4-db-data:
+  node4-db-b-data:
+  etcd-europe-data:
+  etcd-africa-data:
+  etcd-america-data:
+  nfs-export:
+  legacy-data:

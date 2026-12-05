@@ -1,0 +1,410 @@
+{
+  "topology": {
+    "EUROPE": {
+      "region": "EUROPE",
+      "label": "Nó 2 — Europa",
+      "primary": "node2-db",
+      "standbys": [
+        "node2-db-b"
+      ],
+      "in_sync_standbys": [
+        "node2-db-b"
+      ],
+      "redundant": true,
+      "failover_pending": false,
+      "split_brain": false,
+      "apps": {
+        "node2-europe": "UP",
+        "node2-europe-b": "UP"
+      },
+      "dbs": {
+        "node2-db": {
+          "host": "node2-db",
+          "up": true,
+          "ip": "172.28.0.21/32",
+          "timeline": 1,
+          "in_recovery": false,
+          "role": "PRIMARY",
+          "sync_mode": "SYNC",
+          "lsn": "0/3127EB8",
+          "replicas": [
+            {
+              "application_name": "node2-db-b",
+              "client_addr": "172.28.0.23/32",
+              "state": "streaming",
+              "sync_state": "sync",
+              "lag_bytes": 0
+            }
+          ],
+          "seen_by": "node2-europe"
+        },
+        "node2-db-b": {
+          "host": "node2-db-b",
+          "up": true,
+          "ip": "172.28.0.23/32",
+          "timeline": 1,
+          "in_recovery": true,
+          "role": "STANDBY",
+          "receiver": {
+            "status": "streaming",
+            "sender_host": "node2-db",
+            "receive_lsn": "0/3127EB8",
+            "replay_lsn": "0/3127EB8",
+            "lag_s": 10.304771
+          },
+          "seen_by": "node2-europe"
+        }
+      },
+      "last_failover": null,
+      "checked_at": "2026-11-20T14:30:56.681721+00:00",
+      "replicas": [
+        {
+          "node": "node2-europe",
+          "url": "https://node2-europe:8443",
+          "zone": "A"
+        },
+        {
+          "node": "node2-europe-b",
+          "url": "https://172.28.0.22:8443",
+          "zone": "B"
+        }
+      ]
+    },
+    "AMERICA": {
+      "region": "AMERICA",
+      "label": "Nó 3 — América",
+      "primary": "node3-db",
+      "standbys": [
+        "node3-db-b"
+      ],
+      "in_sync_standbys": [
+        "node3-db-b"
+      ],
+      "redundant": true,
+      "failover_pending": false,
+      "split_brain": false,
+      "apps": {
+        "node3-america": "UP",
+        "node3-america-b": "UP"
+      },
+      "dbs": {
+        "node3-db": {
+          "host": "node3-db",
+          "up": true,
+          "ip": "172.28.0.31/32",
+          "timeline": 5,
+          "in_recovery": false,
+          "role": "PRIMARY",
+          "sync_mode": "SYNC",
+          "lsn": "0/1102A048",
+          "replicas": [
+            {
+              "application_name": "node3-db-b",
+              "client_addr": "172.28.0.33/32",
+              "state": "streaming",
+              "sync_state": "sync",
+              "lag_bytes": 0
+            }
+          ],
+          "seen_by": "node3-america"
+        },
+        "node3-db-b": {
+          "host": "node3-db-b",
+          "up": true,
+          "ip": "172.28.0.33/32",
+          "timeline": 5,
+          "in_recovery": true,
+          "role": "STANDBY",
+          "receiver": {
+            "status": "streaming",
+            "sender_host": "node3-db",
+            "receive_lsn": "0/1102A048",
+            "replay_lsn": "0/1102A048",
+            "lag_s": 9.792652
+          },
+          "seen_by": "node3-america"
+        }
+      },
+      "last_failover": null,
+      "checked_at": "2026-11-20T14:30:56.684250+00:00",
+      "replicas": [
+        {
+          "node": "node3-america",
+          "url": "https://node3-america:8443",
+          "zone": "A"
+        },
+        {
+          "node": "node3-america-b",
+          "url": "https://172.28.0.32:8443",
+          "zone": "B"
+        }
+      ]
+    }
+  },
+  "failover_2": {
+    "transfer": {
+      "id": "ee0f3dbc-4466-46a9-b564-05c01613e5b3",
+      "idempotency_key": "0b20da81-fb27-4e5a-b30c-be64d2a64fe3",
+      "initiated_by": "11111111-1111-1111-1111-000000000001",
+      "source_account": "GSB-EU-100001",
+      "source_region": "EUROPE",
+      "destination_account": "GSB-US-200001",
+      "destination_region": "AMERICA",
+      "amount": "12.00",
+      "source_currency": "EUR",
+      "exchange_rate": "1.085",
+      "converted_amount": "13.02",
+      "destination_currency": "USD",
+      "rate_is_demo": true,
+      "description": null,
+      "status": "COMMITTED",
+      "failure_reason": null,
+      "integrity_hash": "e6545bee7102cf677e9a29abdb763047759832a5abe63adce5a3181b92d4c773",
+      "recovery_attempts": 0,
+      "created_at": "2026-11-20T14:31:00.327762+00:00",
+      "updated_at": "2026-11-20T14:31:14.312466+00:00",
+      "decided_at": "2026-11-20T14:31:14.240138+00:00",
+      "completed_at": "2026-11-20T14:31:14.312466+00:00",
+      "initiated_by_name": "Ana Silva",
+      "initiated_by_email": "ana.silva@gsb.local",
+      "participants": [
+        {
+          "transaction_id": "ee0f3dbc-4466-46a9-b564-05c01613e5b3",
+          "role": "DEBIT",
+          "node": "node2-europe",
+          "region": "EUROPE",
+          "account_number": "GSB-EU-100001",
+          "amount": "12.00",
+          "currency": "EUR",
+          "state": "COMMITTED",
+          "last_error": null,
+          "updated_at": "2026-11-20T14:31:14.307575+00:00"
+        },
+        {
+          "transaction_id": "ee0f3dbc-4466-46a9-b564-05c01613e5b3",
+          "role": "CREDIT",
+          "node": "node3-america",
+          "region": "AMERICA",
+          "account_number": "GSB-US-200001",
+          "amount": "13.02",
+          "currency": "USD",
+          "state": "COMMITTED",
+          "last_error": null,
+          "updated_at": "2026-11-20T14:31:14.276430+00:00"
+        }
+      ],
+      "idempotent_replay": false
+    },
+    "seconds": 14.0,
+    "ha": {
+      "region": "AMERICA",
+      "label": "Nó 3 — América",
+      "primary": "node3-db-b",
+      "standbys": [
+        "node3-db-b"
+      ],
+      "in_sync_standbys": [],
+      "redundant": false,
+      "failover_pending": false,
+      "split_brain": false,
+      "apps": {
+        "node3-america": "DOWN (ConnectError)",
+        "node3-america-b": "UP"
+      },
+      "dbs": {
+        "node3-db": {
+          "host": "node3-db",
+          "up": false,
+          "role": "DOWN"
+        },
+        "node3-db-b": {
+          "host": "node3-db-b",
+          "up": true,
+          "ip": "172.28.0.33/32",
+          "timeline": 5,
+          "in_recovery": true,
+          "role": "STANDBY",
+          "receiver": null,
+          "seen_by": "node3-america-b"
+        }
+      },
+      "last_failover": {
+        "at": "2026-11-20T14:31:10.401324+00:00",
+        "from": "node3-db",
+        "to": "node3-db-b",
+        "via": "node3-america-b",
+        "promote_ms": 157,
+        "downtime_s": 5.9
+      },
+      "checked_at": "2026-11-20T14:31:10.411132+00:00",
+      "replicas": [
+        {
+          "node": "node3-america",
+          "url": "https://node3-america:8443",
+          "zone": "A"
+        },
+        {
+          "node": "node3-america-b",
+          "url": "https://172.28.0.32:8443",
+          "zone": "B"
+        }
+      ]
+    },
+    "event": {
+      "id": 26,
+      "ts": "2026-11-20T14:31:10.401999+00:00",
+      "region": "AMERICA",
+      "event": "FAILOVER",
+      "severity": "WARNING",
+      "message": "AMERICA: failover automático — node3-db-b promovida a PRIMÁRIA (sem primária durante 5.9s; promoção em 157 ms, pedida via node3-america-b)",
+      "details": {
+        "to": "node3-db-b",
+        "via": "node3-america-b",
+        "node": "node3-db-b",
+        "result": {
+          "ok": true,
+          "ts": "2026-11-20T14:31:10Z",
+          "app": "node3-america-b",
+          "host": "node3-db-b",
+          "action": "PROMOTED",
+          "duration_ms": 120
+        },
+        "downtime_s": 5.9,
+        "promote_ms": 157
+      }
+    }
+  },
+  "failover_3": {
+    "transfer": {
+      "id": "8f04619b-cab8-4cab-82cb-cc932a5f9bbc",
+      "idempotency_key": "6b1750bd-f337-4aa6-8048-a624976b47b3",
+      "initiated_by": "11111111-1111-1111-1111-000000000001",
+      "source_account": "GSB-EU-100001",
+      "source_region": "EUROPE",
+      "destination_account": "GSB-US-200001",
+      "destination_region": "AMERICA",
+      "amount": "12.00",
+      "source_currency": "EUR",
+      "exchange_rate": "1.085",
+      "converted_amount": "13.02",
+      "destination_currency": "USD",
+      "rate_is_demo": true,
+      "description": null,
+      "status": "COMMITTED",
+      "failure_reason": null,
+      "integrity_hash": "9b1c4434d08a30f21eebe168ca6cb771685fcd816a29e7707511c20f1f4a5b6e",
+      "recovery_attempts": 0,
+      "created_at": "2026-11-20T14:31:27.210517+00:00",
+      "updated_at": "2026-11-20T14:31:46.507303+00:00",
+      "decided_at": "2026-11-20T14:31:46.441453+00:00",
+      "completed_at": "2026-11-20T14:31:46.507303+00:00",
+      "initiated_by_name": "Ana Silva",
+      "initiated_by_email": "ana.silva@gsb.local",
+      "participants": [
+        {
+          "transaction_id": "8f04619b-cab8-4cab-82cb-cc932a5f9bbc",
+          "role": "DEBIT",
+          "node": "node2-europe",
+          "region": "EUROPE",
+          "account_number": "GSB-EU-100001",
+          "amount": "12.00",
+          "currency": "EUR",
+          "state": "COMMITTED",
+          "last_error": null,
+          "updated_at": "2026-11-20T14:31:46.502950+00:00"
+        },
+        {
+          "transaction_id": "8f04619b-cab8-4cab-82cb-cc932a5f9bbc",
+          "role": "CREDIT",
+          "node": "node3-america",
+          "region": "AMERICA",
+          "account_number": "GSB-US-200001",
+          "amount": "13.02",
+          "currency": "USD",
+          "state": "COMMITTED",
+          "last_error": null,
+          "updated_at": "2026-11-20T14:31:46.474989+00:00"
+        }
+      ],
+      "idempotent_replay": false
+    },
+    "seconds": 19.3,
+    "ha": {
+      "region": "AMERICA",
+      "label": "Nó 3 — América",
+      "primary": "node3-db",
+      "standbys": [
+        "node3-db"
+      ],
+      "in_sync_standbys": [],
+      "redundant": false,
+      "failover_pending": false,
+      "split_brain": false,
+      "apps": {
+        "node3-america": "UP",
+        "node3-america-b": "DOWN (TimeoutError)"
+      },
+      "dbs": {
+        "node3-db": {
+          "host": "node3-db",
+          "up": true,
+          "ip": "172.28.0.31/32",
+          "timeline": 6,
+          "in_recovery": true,
+          "role": "STANDBY",
+          "receiver": null,
+          "seen_by": "node3-america"
+        },
+        "node3-db-b": {
+          "host": "node3-db-b",
+          "up": false,
+          "role": "DOWN"
+        }
+      },
+      "last_failover": {
+        "at": "2026-11-20T14:31:44.343292+00:00",
+        "from": "node3-db-b",
+        "to": "node3-db",
+        "via": "node3-america",
+        "promote_ms": 260,
+        "downtime_s": 8.3
+      },
+      "checked_at": "2026-11-20T14:31:44.354779+00:00",
+      "replicas": [
+        {
+          "node": "node3-america",
+          "url": "https://node3-america:8443",
+          "zone": "A"
+        },
+        {
+          "node": "node3-america-b",
+          "url": "https://172.28.0.32:8443",
+          "zone": "B"
+        }
+      ]
+    },
+    "event": {
+      "id": 29,
+      "ts": "2026-11-20T14:31:44.343852+00:00",
+      "region": "AMERICA",
+      "event": "FAILOVER",
+      "severity": "WARNING",
+      "message": "AMERICA: failover automático — node3-db promovida a PRIMÁRIA (sem primária durante 8.3s; promoção em 260 ms, pedida via node3-america)",
+      "details": {
+        "to": "node3-db",
+        "via": "node3-america",
+        "node": "node3-db",
+        "result": {
+          "ok": true,
+          "ts": "2026-11-20T14:31:44Z",
+          "app": "node3-america",
+          "host": "node3-db",
+          "action": "PROMOTED",
+          "duration_ms": 222
+        },
+        "downtime_s": 8.3,
+        "promote_ms": 260
+      }
+    }
+  }
+}

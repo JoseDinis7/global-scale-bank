@@ -1,0 +1,23 @@
+{
+  "transaction_id": "5f9762ce-8798-4356-9961-b694e38b663c",
+  "coordinator_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+  "participants": [
+    {
+      "node": "node3-america",
+      "role": "CREDIT",
+      "state": "COMMITTED",
+      "stored_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+      "recomputed_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+      "matches_coordinator": true
+    },
+    {
+      "node": "node2-europe",
+      "role": "DEBIT",
+      "state": "COMMITTED",
+      "stored_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+      "recomputed_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+      "matches_coordinator": true
+    }
+  ],
+  "valid": true
+}

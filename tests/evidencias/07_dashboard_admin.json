@@ -1,0 +1,367 @@
+{
+  "clients": 6,
+  "accounts": 6,
+  "regions": {
+    "EUROPE": {
+      "node": "node2-europe",
+      "region": "EUROPE",
+      "currency": "EUR",
+      "accounts": 3,
+      "blocked": 0,
+      "total_balance": "1220.22",
+      "total_reserved": "0.00",
+      "clients": 3,
+      "movements": 31,
+      "deposits": 0,
+      "deposits_total": "0.00",
+      "withdrawals": 0,
+      "withdrawals_total": "0.00",
+      "interbank_in": 0,
+      "interbank_out": 0,
+      "participants": {
+        "COMMITTED": 28,
+        "ABORTED": 18
+      }
+    },
+    "AMERICA": {
+      "node": "node3-america",
+      "region": "AMERICA",
+      "currency": "USD",
+      "accounts": 3,
+      "blocked": 0,
+      "total_balance": "4444.84",
+      "total_reserved": "0.00",
+      "clients": 3,
+      "movements": 24,
+      "deposits": 0,
+      "deposits_total": "0.00",
+      "withdrawals": 0,
+      "withdrawals_total": "0.00",
+      "interbank_in": 0,
+      "interbank_out": 0,
+      "participants": {
+        "COMMITTED": 22,
+        "ABORTED": 17
+      }
+    }
+  },
+  "transactions": {
+    "total": 45,
+    "committed": 25,
+    "aborted": 20,
+    "pending": 0,
+    "cross_region": 41
+  },
+  "volume": [
+    {
+      "currency": "USD",
+      "n": 2,
+      "total": "51.00"
+    },
+    {
+      "currency": "EUR",
+      "n": 23,
+      "total": "2588.78"
+    }
+  ],
+  "daily": [
+    {
+      "day": "2026-11-20",
+      "status": "ABORTED",
+      "n": 20
+    },
+    {
+      "day": "2026-11-20",
+      "status": "COMMITTED",
+      "n": 25
+    }
+  ],
+  "nodes": {
+    "node2-europe": {
+      "node": "node2-europe",
+      "status": "UP",
+      "latency_ms": 43.6,
+      "last_check": "2026-11-20T14:22:35.368902+00:00",
+      "last_change": "2026-11-20T14:22:14.956786+00:00",
+      "detail": {
+        "node": "node2-europe",
+        "region": "EUROPE",
+        "currency": "EUR",
+        "status": "UP",
+        "hostname": "node2-europe",
+        "ip": "172.28.0.20",
+        "uptime_seconds": 168,
+        "requests": 323,
+        "last_request_at": "2026-11-20T14:22:35Z",
+        "database": {
+          "ok": true,
+          "tls": {
+            "ssl": true,
+            "version": "TLSv1.3",
+            "cipher": "TLS_AES_256_GCM_SHA384"
+          },
+          "primary": "node2-db"
+        },
+        "nfs": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        },
+        "chaos": {
+          "refuse_prepare": false,
+          "fail_commit": false,
+          "fail_operations": false,
+          "refuse_operations": false
+        },
+        "ha": {
+          "primary": "node2-db",
+          "split_brain": false,
+          "dbs": {
+            "node2-db": "PRIMARY",
+            "node2-db-b": "STANDBY"
+          }
+        }
+      },
+      "error": null
+    },
+    "node2-europe-b": {
+      "node": "node2-europe-b",
+      "status": "UP",
+      "latency_ms": 57.8,
+      "last_check": "2026-11-20T14:22:35.426819+00:00",
+      "last_change": "2026-11-20T14:22:14.967136+00:00",
+      "detail": {
+        "node": "node2-europe-b",
+        "region": "EUROPE",
+        "currency": "EUR",
+        "status": "UP",
+        "hostname": "node2-europe-b",
+        "ip": "172.28.0.22",
+        "uptime_seconds": 168,
+        "requests": 106,
+        "last_request_at": "2026-11-20T14:22:35Z",
+        "database": {
+          "ok": true,
+          "tls": {
+            "ssl": true,
+            "version": "TLSv1.3",
+            "cipher": "TLS_AES_256_GCM_SHA384"
+          },
+          "primary": "node2-db"
+        },
+        "nfs": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        },
+        "chaos": {
+          "refuse_prepare": false,
+          "fail_commit": false,
+          "fail_operations": false,
+          "refuse_operations": false
+        },
+        "ha": {
+          "primary": "node2-db",
+          "split_brain": false,
+          "dbs": {
+            "node2-db": "PRIMARY",
+            "node2-db-b": "STANDBY"
+          }
+        }
+      },
+      "error": null
+    },
+    "node3-america": {
+      "node": "node3-america",
+      "status": "UP",
+      "latency_ms": 41.9,
+      "last_check": "2026-11-20T14:22:35.468740+00:00",
+      "last_change": "2026-11-20T14:22:14.976221+00:00",
+      "detail": {
+        "node": "node3-america",
+        "region": "AMERICA",
+        "currency": "USD",
+        "status": "UP",
+        "hostname": "node3-america",
+        "ip": "172.28.0.30",
+        "uptime_seconds": 38,
+        "requests": 36,
+        "last_request_at": "2026-11-20T14:22:35Z",
+        "database": {
+          "ok": true,
+          "tls": {
+            "ssl": true,
+            "version": "TLSv1.3",
+            "cipher": "TLS_AES_256_GCM_SHA384"
+          },
+          "primary": "node3-db"
+        },
+        "nfs": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        },
+        "chaos": {
+          "refuse_prepare": false,
+          "fail_commit": false,
+          "fail_operations": false,
+          "refuse_operations": false
+        },
+        "ha": {
+          "primary": "node3-db",
+          "split_brain": false,
+          "dbs": {
+            "node3-db": "PRIMARY",
+            "node3-db-b": "STANDBY"
+          }
+        }
+      },
+      "error": null
+    },
+    "node3-america-b": {
+      "node": "node3-america-b",
+      "status": "UP",
+      "latency_ms": 46.1,
+      "last_check": "2026-11-20T14:22:35.514945+00:00",
+      "last_change": "2026-11-20T14:22:14.984999+00:00",
+      "detail": {
+        "node": "node3-america-b",
+        "region": "AMERICA",
+        "currency": "USD",
+        "status": "UP",
+        "hostname": "node3-america-b",
+        "ip": "172.28.0.32",
+        "uptime_seconds": 38,
+        "requests": 50,
+        "last_request_at": "2026-11-20T14:22:35Z",
+        "database": {
+          "ok": true,
+          "tls": {
+            "ssl": true,
+            "version": "TLSv1.3",
+            "cipher": "TLS_AES_256_GCM_SHA384"
+          },
+          "primary": "node3-db"
+        },
+        "nfs": {
+          "mounted": true,
+          "fs_type": "nfs4",
+          "source": "nfs.gsb.local:/",
+          "mount_point": "/mnt/gsb-shared"
+        },
+        "chaos": {
+          "refuse_prepare": false,
+          "fail_commit": false,
+          "fail_operations": false,
+          "refuse_operations": false
+        },
+        "ha": {
+          "primary": "node3-db",
+          "split_brain": false,
+          "dbs": {
+            "node3-db": "PRIMARY",
+            "node3-db-b": "STANDBY"
+          }
+        }
+      },
+      "error": null
+    },
+    "legacy-java": {
+      "node": "legacy-java",
+      "status": "UP",
+      "latency_ms": 64.1,
+      "last_check": "2026-11-20T14:22:35.579113+00:00",
+      "last_change": "2026-11-20T14:22:15.043788+00:00",
+      "detail": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><health><system>PartnerBank-Legacy</system><status>UP</status><language>Java 21</language><uptimeSeconds>179</uptimeSeconds><requests>49</requests><heldTransfers>0</heldTransfers><outbox>0</outbox><journal><entries>0</entries><intact>true</intact><head>0000000000000000000000000000000000000000000000000000000000000000</head></journal><chaos><failConfirm>false</failConfirm></chaos></health>",
+      "error": null
+    },
+    "node1-db": {
+      "node": "node1-db",
+      "status": "UP",
+      "latency_ms": 0,
+      "last_check": "2026-11-20T14:22:35.580618+00:00",
+      "last_change": "2026-11-20T14:22:15.046656+00:00",
+      "detail": {
+        "status": "UP"
+      },
+      "error": null
+    },
+    "nfs-server": {
+      "node": "nfs-server",
+      "status": "UP",
+      "latency_ms": 0,
+      "last_check": "2026-11-20T14:22:35.580848+00:00",
+      "last_change": "2026-11-20T14:22:15.047099+00:00",
+      "detail": {
+        "mounted": true,
+        "fs_type": "nfs4",
+        "source": "nfs.gsb.local:/",
+        "mount_point": "/mnt/gsb-shared"
+      },
+      "error": null
+    }
+  },
+  "recent_alerts": [
+    {
+      "id": 9,
+      "ts": "2026-11-20T14:21:58.638895+00:00",
+      "node": "node3-america-b",
+      "severity": "INFO",
+      "status": "UP",
+      "message": "node3-america-b recuperou (DOWN → UP)"
+    },
+    {
+      "id": 8,
+      "ts": "2026-11-20T14:21:58.619350+00:00",
+      "node": "node3-america",
+      "severity": "INFO",
+      "status": "UP",
+      "message": "node3-america recuperou (DOWN → UP)"
+    },
+    {
+      "id": 7,
+      "ts": "2026-11-20T14:21:49.414462+00:00",
+      "node": "node3-db",
+      "severity": "CRITICAL",
+      "status": "DOWN",
+      "message": "AMERICA: a BD primária node3-db deixou de responder; nenhuma réplica em sincronia disponível — região indisponível"
+    },
+    {
+      "id": 6,
+      "ts": "2026-11-20T14:21:42.203711+00:00",
+      "node": "node3-america-b",
+      "severity": "CRITICAL",
+      "status": "DOWN",
+      "message": "node3-america-b ficou indisponível (UP → DOWN): ConnectTimeout — região sem réplicas disponíveis"
+    },
+    {
+      "id": 5,
+      "ts": "2026-11-20T14:21:30.472482+00:00",
+      "node": "node3-america",
+      "severity": "WARNING",
+      "status": "DOWN",
+      "message": "node3-america ficou indisponível (UP → DOWN): ConnectError — a outra réplica da região continua a servir os pedidos (redundância)"
+    }
+  ],
+  "unavailable": [],
+  "operations": {
+    "total": 0,
+    "deposits": 0,
+    "withdrawals": 0,
+    "mobile": 0,
+    "rejected": 0,
+    "pending": 0
+  },
+  "interbank": {
+    "total": 0,
+    "sent": 0,
+    "received": 0,
+    "completed": 0,
+    "failed": 0,
+    "compensated": 0,
+    "pending": 0
+  }
+}

@@ -1,0 +1,542 @@
+A confirmar que os n�s e o NFS est�o prontos...
+NFS pronto.
+
+======================================================================
+>> test_01_comunicacao.py
+======================================================================
+== Teste 1: comunicação entre os nós ==
+  [PASSOU] Nó 1 (central) responde por HTTPS — ip=172.28.0.10 host=node1-central
+  [PASSOU] Nó 2 (Europa) responde por HTTPS — ip=172.28.0.20 host=node2-europe
+  [PASSOU] Nó 3 (América) responde por HTTPS — ip=172.28.0.30 host=node3-america
+  [PASSOU] Módulo legado Java responde (XML)
+
+-- Resolução DNS interna e IPs fixos (vistos de dentro do Nó 1) --
+  [PASSOU] DNS node1-central -> 172.28.0.10 — 172.28.0.10
+  [PASSOU] DNS node1-db -> 172.28.0.11 — 172.28.0.11
+  [PASSOU] DNS nfs.gsb.local -> 172.28.0.12 — 172.28.0.12
+  [PASSOU] DNS node2-europe -> 172.28.0.20 — 172.28.0.20
+  [PASSOU] DNS node2-db -> 172.28.0.21 — 172.28.0.21
+  [PASSOU] DNS node3-america -> 172.28.0.30 — 172.28.0.30
+  [PASSOU] DNS node3-db -> 172.28.0.31 — 172.28.0.31
+  [PASSOU] DNS legacy-java -> 172.28.0.40 — 172.28.0.40
+
+-- Chamadas HTTPS directas entre contentores --
+  [PASSOU] gsb-node2-europe -> node3-america:8443 (TLS verificado pela CA)
+  [PASSOU] gsb-node3-america -> node1-central:8443 (TLS verificado pela CA)
+  [PASSOU] gsb-node1-central -> node2-europe:8443 (TLS verificado pela CA)
+
+-- Estado dos nós visto pelo coordenador (monitorização) --
+    node2-europe    UP       6.6 ms
+    node2-europe-b  UP       5.4 ms
+    node3-america   UP       4.8 ms
+    node3-america-b UP       4.9 ms
+    legacy-java     UP       3.6 ms
+    node1-db        UP       0 ms
+    nfs-server      UP       0 ms
+  [PASSOU] Monitor vê os nós 2 e 3 UP
+
+== 01_comunicacao: 16/16 verificações passaram ==
+
+======================================================================
+>> test_02_transferencias.py
+======================================================================
+== Teste 2: transferências distribuídas (2PC) e regras bancárias ==
+  Saldos iniciais: Ana GSB-EU-100001 = 1000.00 EUR | Bruno GSB-US-200001 = 500.00 USD
+
+-- Transferência Europa -> América: 100.00 EUR (Ana -> Bruno) --
+  HTTP 201 estado=COMMITTED taxa=1.085 convertido=108.50 USD
+  [PASSOU] Transferência confirmada (COMMITTED)
+  [PASSOU] Dois participantes em nós diferentes
+  [PASSOU] Ambos os participantes COMMITTED
+  [PASSOU] Câmbio registado (original, taxa demo, convertido)
+  [PASSOU] Hash SHA-256 registado — 4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f
+  [PASSOU] Débito na Europa (BD do Nó 2) — 1000.00 -> 900.00 EUR
+  [PASSOU] Crédito na América (BD do Nó 3) — 500.00 -> 608.50 USD
+
+-- Idempotência: repetir exactamente o mesmo pedido --
+  [PASSOU] Repetição devolve a mesma transacção sem novo débito
+  [PASSOU] Saldo inalterado após repetição
+  [PASSOU] Mesma chave com dados diferentes é rejeitada (409) — {'detail': 'idempotency_key já usada noutro pedido'}
+
+-- Transferência América -> Europa: 50.00 USD (Bruno -> Ana) --
+  [PASSOU] USD -> EUR confirmada — 50.00 USD -> 46.08 EUR @ 0.92166
+  [PASSOU] Transferência dentro da Europa (sem câmbio)
+
+-- Regras bancárias --
+  [PASSOU] Rejeita montante zero — O montante deve ser superior a zero
+  [PASSOU] Rejeita montante negativo — O montante deve ser superior a zero
+  [PASSOU] Rejeita 3 casas decimais — O montante só pode ter 2 casas decimais
+  [PASSOU] Rejeita montante não numérico — Montante inválido
+  [PASSOU] Rejeita saldo insuficiente — Saldo disponível insuficiente
+  [PASSOU] Rejeita conta de destino inexistente (regista ABORTED) — Conta de destino inexistente
+  [PASSOU] Rejeita prefixo de conta desconhecido — Conta de destino inexistente (prefixo desconhecido)
+  [PASSOU] Rejeita origem = destino
+  [PASSOU] Rejeita débito de conta de outro cliente (403) — A conta de origem não lhe pertence
+  [PASSOU] Nenhuma regra falhada alterou o saldo
+
+-- Conta bloqueada --
+  [PASSOU] Conta bloqueada não pode transferir
+  [PASSOU] Conta bloqueada não pode receber (ABORTED) — A conta de destino está bloqueada
+  [PASSOU] Após reactivação volta a transferir
+
+-- Comprovativo e verificação de integridade --
+  [PASSOU] Comprovativo PDF descarregado — 3048 bytes
+  [PASSOU] Comprovativo arquivado no NFS — receipts/2026/11/20/comprovativo-5f9762ce-8798-4356-9961-b694e38b663c.pdf
+  [PASSOU] Outro cliente não acede ao comprovativo (403)
+  [PASSOU] SHA-256 igual no coordenador e nos 2 participantes — 2 participantes
+
+== 02_transferencias: 29/29 verificações passaram ==
+
+======================================================================
+>> test_03_seguranca.py
+======================================================================
+== Teste 3: segurança ==
+
+-- Autenticação JWT --
+  [PASSOU] Sem token -> 401 em localhost:8443
+  [PASSOU] Sem token -> 401 em localhost:8444
+  [PASSOU] Sem token -> 401 em localhost:8445
+  [PASSOU] Nó 2 valida sozinho o JWT emitido pelo Nó 1
+  [PASSOU] Nó 3 valida sozinho o JWT emitido pelo Nó 1
+  [PASSOU] Nó 2 rejeita token adulterado (role=ADMIN) -> 401 — token inválido: Signature verification failed
+  [PASSOU] Nó 3 rejeita token adulterado (role=ADMIN) -> 401 — token inválido: Signature verification failed
+  [PASSOU] Nó 1 rejeita token adulterado -> 401
+  [PASSOU] Ataque de confusão de algoritmo (HS256) rejeitado
+  [PASSOU] Token expirado rejeitado — token inválido: Signature has expired
+
+-- Autorização (perfis ADMIN / CLIENT) --
+  [PASSOU] Cliente não acede ao painel de administração (403)
+  [PASSOU] Cliente não lista contas no Nó 2 (403)
+  [PASSOU] Ana não lê a conta do Bruno directamente no Nó 3 (403)
+  [PASSOU] Ana não lê movimentos do Bruno via Nó 1 (403)
+  [PASSOU] Cliente não pode chamar o protocolo 2PC (403)
+  [PASSOU] Administrador acede ao painel (200)
+  [PASSOU] Administrador não usa endpoints de cliente (403)
+
+-- Integridade SHA-256 das mensagens 2PC --
+  [PASSOU] Mensagem adulterada rejeitada pelo participante (422) — Falha de integridade: o hash SHA-256 não corresponde à mensagem
+  [PASSOU] Nenhum valor reservado após mensagem adulterada
+
+-- TLS na API --
+  [PASSOU] HTTP sem TLS não é aceite na porta 8443
+  [PASSOU] API do Nó 1 negociou TLS moderno — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Cliente sem a CA do projecto recusa o certificado
+
+-- TLS nas bases de dados --
+  [PASSOU] Ligação da aplicação à BD central usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Ligação da aplicação à BD europe usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Ligação da aplicação à BD america usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] BD rejeita ligações TCP sem TLS (pg_hba hostnossl reject) — psql: error: connection to server at "node2-db" (172.28.0.21), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "172.28.0.21", user "gsb_europe", database "gsb_europe", no encryption
+
+-- Palavras-passe e auditoria --
+  [PASSOU] Palavras-passe guardadas como hash PBKDF2-SHA256 + sal
+    admin@gsb.local | pbkdf2_sha256$260000$raxN7qkp-pYlV2Zz-nF
+    ana.silva@gsb.local | pbkdf2_sha256$260000$wlccIp-WbqWTHv3ME_v
+    bruno.costa@gsb.local | pbkdf2_sha256$260000$pCmIt3TcH02V8jROgXe
+  [PASSOU] Cadeia SHA-256 dos registos de auditoria íntegra — 42 registos
+  [PASSOU] Tentativas de acesso indevido registadas na auditoria — 5 eventos SECURITY
+
+-- Sistema legado Java também valida o JWT --
+  [PASSOU] Java rejeita pedido sem JWT (401)
+  [PASSOU] Java rejeita JWT adulterado (401)
+  [PASSOU] Java aceita JWT válido emitido pelo Nó 1 (200)
+
+== 03_seguranca: 32/32 verificações passaram ==
+
+======================================================================
+>> test_04_concorrencia.py
+======================================================================
+== Teste 4: concorrência ==
+  Carlos GSB-EU-100002 = 2509.00 EUR | Diana GSB-US-200002 = 1200.00 USD
+
+-- 30 transferências simultâneas de 167.27 EUR (saldo só chega para ~15) --
+  confirmadas=14 rejeitadas=16  débito=2341.78 EUR  crédito=2540.86 USD
+  [PASSOU] Algumas confirmadas e as restantes rejeitadas
+  [PASSOU] Saldo final nunca negativo — 167.22
+  [PASSOU] Nenhum valor ficou reservado (sem transacções 'penduradas')
+  [PASSOU] Débito total = soma das transferências confirmadas — 2341.78 == 2341.78
+  [PASSOU] Crédito total = soma dos valores convertidos confirmados — 2540.86 == 2540.86
+  [PASSOU] Rejeições por falta de saldo têm motivo claro — {'DEBIT: Saldo disponível insuficiente'}
+
+-- 10 pedidos IGUAIS (mesma idempotency_key) em paralelo --
+  [PASSOU] Uma única transacção criada — ids={'117017a7-5441-4020-90c8-03a197a37d8b'}
+  [PASSOU] Débito aplicado uma só vez — 3740.86 -> 3739.86
+  [PASSOU] Registo do coordenador sem duplicados da chave
+
+== 04_concorrencia: 9/9 verificações passaram ==
+
+======================================================================
+>> test_05_tolerancia_falhas.py
+======================================================================
+== Teste 5: tolerância a falhas ==
+
+-- A1. Iniciar e confirmar comunicação entre os 3 nós --
+  [PASSOU] node2-europe UP
+  [PASSOU] node3-america UP
+
+-- A2. Transferência Europa -> América com todos os nós activos --
+  [PASSOU] Transferência confirmada
+  [PASSOU] Saldos actualizados nos dois nós
+
+-- A3. Desligar o Nó 3 — réplica A (docker compose stop node3-america) --
+  [PASSOU] Coordenador detecta node3-america como DOWN
+  HTTP 201 estado=COMMITTED em 3937 ms (servida pela réplica B)
+  [PASSOU] REDUNDÂNCIA: a transferência para a América continua a ser feita (réplica node3-america-b)
+  [PASSOU] Alerta WARNING (a outra réplica continua a servir) — não CRITICAL — node3-america ficou indisponível (UP → DOWN): ConnectError — a outra réplica da região continua a servir os pedidos (redundância)
+
+-- A4. Região América INTEIRA em baixo (as duas réplicas da aplicação) --
+  HTTP 409 estado=ABORTED em 5788 ms — Nó 3 — América indisponível: ConnectError — destino inacessível, nenhum valor foi debitado
+  [PASSOU] Transferência rejeitada (ABORTED)
+  [PASSOU] Motivo indica indisponibilidade do Nó 3
+  [PASSOU] NÃO houve débito sem crédito (saldo da origem inalterado) — 887.08
+  [PASSOU] Nenhum valor ficou reservado na origem
+
+-- A5. Disponibilidade parcial: a Europa continua a funcionar --
+  [PASSOU] Cliente da América recebe 503 claro (região em baixo) — Nó 3 — América indisponível: ConnectError. Os seus dados nessa região estão temp
+  [PASSOU] Transferências dentro da Europa continuam a ser processadas
+
+-- A6. Falha registada (alertas, auditoria e NFS) --
+  [PASSOU] Alerta CRITICAL quando a região fica sem réplicas — node3-america-b ficou indisponível (UP → DOWN): ConnectTimeout — região sem réplicas disponíveis
+  [PASSOU] Evento NODE_DOWN na auditoria
+  [PASSOU] Evento NODE_DOWN visível no NFS (lido a partir do Nó 2)
+
+-- A7. Reiniciar o Nó 3 (as duas réplicas) e verificar recuperação/consistência --
+  [PASSOU] Nó 3 volta a UP (duas réplicas)
+  [PASSOU] Saldo do Nó 3 consistente após reinício (dados persistidos) — 612.75
+  [PASSOU] Nova transferência após recuperação confirmada
+  [PASSOU] Alerta de recuperação (UP) registado
+
+-- B. Falha do Nó 3 durante a FASE 2 (COMMIT) --
+  HTTP 202 estado=COMMITTING — Confirmação pendente no participante CREDIT: Nó 3 — América indisponível: Nó temporariamente indisponível (falha simulada no COMMIT)
+  [PASSOU] Transacção fica COMMITTING (decisão gravada, commit pendente)
+  [PASSOU] Origem NÃO debitada enquanto o crédito não for confirmado
+  [PASSOU] Montante fica apenas RESERVADO na origem — 40.00
+  [PASSOU] Recuperação automática concluiu o COMMIT
+  [PASSOU] Débito e crédito aplicados exactamente uma vez
+  [PASSOU] Reserva libertada
+
+-- C. Nó 3 vota NÃO no PREPARE -> ROLLBACK --
+  [PASSOU] Transacção ABORTED — CREDIT: Falha simulada pelo administrador (refuse_prepare)
+  [PASSOU] Participante DEBIT (Europa) também foi abortado — {'DEBIT': 'ABORTED', 'CREDIT': 'ABORTED'}
+  [PASSOU] Reserva da Europa libertada, saldo intacto
+
+-- D. Queda do COORDENADOR com transacção por concluir --
+  [PASSOU] Transacção pendente antes da queda
+  [PASSOU] Coordenador reiniciado concluiu a transacção a partir do log durável
+  [PASSOU] Saldos finais consistentes
+  [PASSOU] Nenhuma transacção pendente no fim — 0 pendentes
+
+== 05_tolerancia_falhas: 33/33 verificações passaram ==
+
+======================================================================
+>> test_06_nfs_interop.py
+======================================================================
+== Teste 6: NFS e interoperabilidade ==
+
+-- NFS: montagem nos três nós --
+  [PASSOU] gsb-node1-central monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+  [PASSOU] gsb-node2-europe monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+  [PASSOU] gsb-node3-america monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+
+-- NFS: ficheiro criado no Nó 1 é lido pelos Nós 2 e 3 --
+  relatório: reports/2026/11/20/relatorio-142227.json  sha256=3ee84a7bf3c99a90…
+  [PASSOU] node1-central lê o relatório (mesmo SHA-256)
+  [PASSOU] node2-europe lê o relatório (mesmo SHA-256)
+  [PASSOU] node3-america lê o relatório (mesmo SHA-256)
+  [PASSOU] Conteúdo idêntico em todos os nós
+
+-- NFS: ficheiro criado no Nó 3 é visto pelo Nó 1 e pelo Nó 2 --
+  [PASSOU] gsb-node1-central lê ficheiro escrito pelo Nó 3
+  [PASSOU] gsb-node2-europe lê ficheiro escrito pelo Nó 3
+
+-- NFS: escrita concorrente de 3 nós no mesmo ficheiro (flock) --
+  [PASSOU] 600 linhas escritas por 3 nós em simultâneo, nenhuma corrompida — 600 linhas
+
+-- NFS: organização por data e tipo --
+  [PASSOU] Existem ficheiros em audit/AAAA/MM/DD
+  [PASSOU] Existem ficheiros em reports/AAAA/MM/DD
+  [PASSOU] Existem ficheiros em receipts/AAAA/MM/DD
+
+-- Interoperabilidade Python -> Java (XML) --
+  [PASSOU] PRT-MZ-500001: valid=true — Conta válida e activa
+  [PASSOU] PRT-US-700001: valid=false — Conta bloqueada no banco parceiro
+  [PASSOU] PRT-MZ-999999: valid=false — Conta desconhecida no banco parceiro
+  [PASSOU] GSB-EU-100001: valid=false — Conta pertence ao Global-Scale Bank, não ao banco parceiro
+  Pedido XML enviado:  <?xml version="1.0" encoding="UTF-8"?><validationRequest><accountNumber>GSB-EU-100001</accountNumber><holderName>Ana Silva</holderName><requestedBy>node1-central</requestedBy></validationRequest>
+  Resposta XML Java:   <?xml version="1.0" encoding="UTF-8"?><validationResponse><accountNumber>GSB-EU-100001</accountNumber><valid>false</valid><holderNameMatch>false</holderNameMatch><nameCheck></nameC…
+
+-- Interoperabilidade Java -> Python (JSON) --
+  [Java -> Python] POST /api/auth/login -> HTTP 200
+  [Java -> Python] JWT recebido (750 caracteres)
+  [Java -> Python] GET /api/client/accounts -> HTTP 200
+  Resposta JSON: [{"id":"aaaaaaaa-0000-0000-0000-000000000001","account_number":"GSB-EU-100001","user_id":"11111111-1111-1111-1111-000000000001","region":"EUROPE","currency":"EUR","balance":"801.08","reserved":"0.00","available":"801.08","status":"ACTIVE","created_at":"2026-11-20T14:19:38.716234+00:00","updated_at":"2026-11-20T14:22:24.948395+00:00"}]
+  [PASSOU] Cliente Java autentica-se na API Python e lê contas em JSON
+
+== 06_nfs_interop: 18/18 verificações passaram ==
+
+======================================================================
+>> test_07_administracao.py
+======================================================================
+== Teste 7: administração e registo ==
+
+-- Auto-registo de cliente (América) --
+  [PASSOU] Registo cria identidade no Nó 1 e conta no Nó 3 — GSB-US-200003
+  [PASSOU] Email duplicado rejeitado (409)
+  [PASSOU] Palavra-passe fraca rejeitada (422)
+  [PASSOU] Novo cliente vê a sua conta (saldo 0.00 USD)
+
+-- Administrador cria cliente com depósito inicial (Europa) --
+  [PASSOU] Cliente + conta criados com depósito inicial — GSB-EU-100003
+  [PASSOU] Edição do cliente propagada ao Nó 1 e ao nó regional
+
+-- Bloquear / activar utilizador --
+  [PASSOU] Utilizador bloqueado não inicia sessão (403)
+  [PASSOU] Token já emitido deixa de funcionar após bloqueio (401)
+  [PASSOU] Após activação volta a iniciar sessão
+
+-- Painel do administrador --
+  [PASSOU] Dashboard: clientes, contas e transacções — clientes=6 contas=6 tx={'total': 45, 'committed': 25, 'aborted': 20, 'pending': 0, 'cross_region': 41}
+  [PASSOU] GET /api/admin/accounts
+  [PASSOU] GET /api/admin/transactions
+  [PASSOU] GET /api/admin/transactions?status=COMMITTED
+  [PASSOU] GET /api/admin/transactions?status=ABORTED
+  [PASSOU] GET /api/admin/alerts
+  [PASSOU] GET /api/admin/audit
+  [PASSOU] GET /api/admin/users
+  [PASSOU] GET /api/admin/databases
+  [PASSOU] GET /api/admin/nodes
+  [PASSOU] GET /api/admin/nfs/files
+  [PASSOU] GET /api/admin/partner/accounts
+  [PASSOU] GET /api/admin/audit/regional/EUROPE
+
+== 07_administracao: 22/22 verificações passaram ==
+
+======================================================================
+>> test_08_depositos_levantamentos.py
+======================================================================
+== Teste 8: depósitos e levantamentos ==
+
+-- Numerário (balcão/ATM) --
+  [PASSOU] Depósito em numerário concluído — 1001.08
+  [PASSOU] Saldo creditado
+  [PASSOU] Levantamento em numerário gera código para o balcão/ATM — LEV-00856096
+  [PASSOU] Saldo debitado
+
+-- Depósito a partir do M-Pesa (simulado) --
+  HTTP 201 COMPLETED — 100.00 EUR = 6950.00 MZN @ 69.5 ref=MPC5C72DCFE96
+  [PASSOU] Depósito M-Pesa concluído
+  [PASSOU] Conversão EUR→MZN registada (taxa demo 69.5)
+  [PASSOU] Carteira M-Pesa debitada em MZN
+  [PASSOU] Conta creditada em EUR
+  [PASSOU] Referência do operador registada
+
+-- Levantamento para o e-Mola (simulado) --
+  [PASSOU] Levantamento e-Mola concluído — EMP3AB6F1EF98
+  [PASSOU] Carteira e-Mola creditada (30 EUR = 2085 MZN)
+  [PASSOU] Conta debitada
+
+-- Conta em USD (América): M-Pesa usa a taxa USD→MZN --
+  [PASSOU] Depósito M-Pesa numa conta do Nó 3 — 10.00 USD = 639.00 MZN
+
+-- Validações --
+  [PASSOU] Número e-Mola rejeitado no canal M-Pesa (422) — O número 863370512 não é M-Pesa (prefixos 84 ou 85)
+  [PASSOU] Número com algarismos insuficientes rejeitado
+  [PASSOU] M-Pesa sem número rejeitado
+  [PASSOU] Montante acima do limite rejeitado — Montante acima do limite por operação (100000)
+  [PASSOU] Levantamento acima do saldo rejeitado
+  [PASSOU] Montante zero rejeitado
+  [PASSOU] Acima do limite por operação da carteira (152 900 MZN > 150 000) rejeitado — Equivale a 152900.00 MZN: acima do limite da carteira (150000.00 MZN, simulado)
+  [PASSOU] Saldo insuficiente na carteira (69 500 MZN) -> rejeitado sem alterar a conta — Saldo insuficiente na carteira M-Pesa (simulado)
+  [PASSOU] Cliente não opera na conta de outro cliente (403)
+
+-- Idempotência --
+  [PASSOU] Repetição devolve a mesma operação
+  [PASSOU] Depósito aplicado uma só vez
+
+-- Saga: operador não regista o número no levantamento -> estorno --
+  [PASSOU] Levantamento revertido (COMPENSATED) — M-Pesa: Número 84*****00 não registado no M-Pesa (simulado). Valor devolvido à conta (estorno).
+  [PASSOU] Valor devolvido à conta (saldo igual ao inicial)
+  [PASSOU] Extracto mostra levantamento e estorno
+
+-- Saga: operador indisponível no depósito --
+  [PASSOU] Depósito rejeitado sem alterar a conta — Serviço e-Mola temporariamente indisponível (simulado)
+
+-- Saga: banco recusa depois de a carteira pagar -> reembolso --
+  [PASSOU] Depósito compensado (COMPENSATED) — Crédito recusado pelo Nó 2 — Europa: Operação recusada pelo nó regional (recusa simulada). Valor devolvido à carteira.
+  [PASSOU] Carteira reembolsada (saldo igual)
+  [PASSOU] Conta inalterada
+  [PASSOU] Referências de cobrança e reembolso registadas
+
+-- Saga: nó regional cai depois de a carteira pagar -> recuperação para a frente --
+  HTTP 202 PROVIDER_CONFIRMED — Crédito pendente: Nó 2 — Europa indisponível: Nó temporariamente indisponível (falha simulada em depósitos/levantamentos). Será aplicado automaticamente quando o nó voltar.
+  [PASSOU] Depósito fica pendente (202, PROVIDER_CONFIRMED)
+  [PASSOU] Carteira já debitada, conta ainda não
+  [PASSOU] Recuperação automática creditou a conta
+  [PASSOU] Carteira debitada uma única vez
+
+-- Saga: nó indisponível ao debitar um levantamento --
+  [PASSOU] Levantamento incerto resolvido sem débito — Interrompida antes do débito; nada foi debitado
+
+-- 15 levantamentos em paralelo (saldo só chega para alguns) --
+  [PASSOU] Só os que cabem no saldo são aceites — 5 aceites de 15
+  [PASSOU] Saldo final nunca negativo e coerente — 173.33
+  [PASSOU] Saldo reposto com depósito em numerário
+
+-- Integridade, comprovativo e auditoria --
+  [PASSOU] Mensagem adulterada (montante) rejeitada pelo nó regional (422) — Falha de integridade: o hash SHA-256 não corresponde à mensagem
+  [PASSOU] Cliente não chama a API interna (403)
+  [PASSOU] Comprovativo PDF do depósito
+  [PASSOU] Outro cliente não acede ao comprovativo (403)
+  [PASSOU] Administrador vê as operações de todos os clientes
+  [PASSOU] Número de telemóvel completo nunca é exposto
+  [PASSOU] Operações registadas na auditoria central
+  [PASSOU] Operações gravadas na BD do Nó 2 (cash_operations) — 13
+
+== 08_depositos_levantamentos: 48/48 verificações passaram ==
+
+======================================================================
+>> test_09_banco_parceiro.py
+======================================================================
+== Teste 9: banco parceiro — rede interbancária (TCC, outbox, reconciliação) ==
+
+-- Cotação: Confirmation of Payee, câmbio do parceiro, comissão, AML --
+  HTTP 200 valid=True MATCH 100.00 EUR -> 6920.00 MZN @ 69.200000 comissão=0.50 total=100.50
+  [PASSOU] Cotação válida com titular confirmado (MATCH)
+  [PASSOU] Taxa e montante calculados pelo PARCEIRO (69.20 MZN/EUR) — 6920.00 MZN
+  [PASSOU] Comissão mínima 0.50 EUR; total = montante + comissão
+  [PASSOU] A cotação mostra as mensagens XML trocadas
+  [PASSOU] Só o primeiro nome -> CLOSE_MATCH com sugestão mascarada — Nome semelhante ao do titular (Eduardo N.) — confirme antes de enviar
+  [PASSOU] Nome errado -> NO_MATCH, transferência não permitida — O nome indicado não corresponde ao titular da conta (Confirmation of Payee)
+  [PASSOU] Conta bloqueada no parceiro recusada — Conta bloqueada no banco parceiro
+  [PASSOU] Conta desconhecida no parceiro recusada — Conta desconhecida no banco parceiro
+  [PASSOU] Formato de conta inválido -> 422 — [{'type': 'string_too_short', 'loc': ['body', 'partner_account'], 'msg': 'String should have at least 8 characters', 'input': 'XYZ-1', 'ctx': {'min_length': 8}}]
+  [PASSOU] Controlo AML do parceiro: 2100 EUR (> 140 000 MZN) retido — Retida pelo controlo de compliance (AML): equivale a 145320.00 MZN, acima do limite automático de 140000 MZN
+  [PASSOU] Cliente não envia a partir da conta de outro cliente (403)
+
+-- Envio GSB -> Parceiro (TCC: TRY -> débito -> CONFIRM) --
+  HTTP 201 COMPLETED ref=PRT-REF-B97D4FCC debitado=100.50 EUR creditado=6920.00 MZN
+  [PASSOU] Transferência interbancária concluída
+  [PASSOU] Conta da Ana debitada em montante + comissão (100.50 EUR)
+  [PASSOU] Conta do Eduardo no parceiro creditada em 6920.00 MZN
+  [PASSOU] Hash SHA-256 da mensagem registado
+  [PASSOU] Extracto regional mostra a transferência para o parceiro — Transferência para o Banco Parceiro (PRT-MZ-500001) — 6920.00 MZN @ 69.20000000, inclui comissão
+  [PASSOU] Repetição (mesma idempotency_key) devolve a mesma transferência sem novo débito
+  [PASSOU] Cotação só pode ser usada uma vez (nova chave, mesma cotação -> recusada sem débito) — Recusada pelo banco parceiro: Cotação inexistente ou expirada — peça nova cotação — nada foi debitado
+  [PASSOU] Mesma moeda (EUR -> conta EUR do parceiro): taxa 1, nome sem acentos/maiúsculas aceite
+
+-- Saldo insuficiente: o débito falha e a reserva no parceiro é CANCELADA --
+  [PASSOU] Cotação indica saldo insuficiente
+  [PASSOU] Transferência rejeitada sem débito — Saldo disponível insuficiente — reserva no parceiro cancelada, nada foi debitado
+  [PASSOU] Nenhum crédito ficou reservado no parceiro (reserva cancelada)
+
+-- Parceiro falha no CONFIRM depois do débito -> recuperação automática --
+  HTTP 202 BANK_DEBITED — Confirmação pendente no banco parceiro (Banco parceiro indisponível para confirmações (falha simulada)); repetida automaticamente até 2026-11-20T14:26:02Z.
+  [PASSOU] Estado BANK_DEBITED (202): débito feito, confirmação pendente
+  [PASSOU] Crédito RESERVADO no parceiro mas ainda não aplicado
+  [PASSOU] Recuperação concluiu o CONFIRM; crédito aplicado exactamente uma vez
+
+-- Parceiro desligado no TRY; journal (event sourcing) sobrevive ao reinício --
+  [PASSOU] Parceiro indisponível no TRY -> FAILED, nada debitado — Banco parceiro (Java) indisponível: ConnectError — nada foi debitado
+  [PASSOU] Cotação com o parceiro desligado -> 503 — Banco parceiro (Java) indisponível: ConnectError
+  [PASSOU] Saldos do parceiro reconstruídos a partir do journal após reinício — {"PRT-MZ-500001": "157612.00", "PRT-MZ-500002": "82000.50", "PRT-PT-600001": "4350.00", "PRT-US-700001": "980.00"}
+  [PASSOU] Journal íntegro (cadeia SHA-256) e com os mesmos eventos — 9 eventos
+
+-- Parceiro -> GSB: outbox + mensagem assinada (HMAC-SHA256) --
+  PRT-TX-081427580D: parceiro DELIVERED · GSB COMPLETED 71.94 EUR @ 0.01438849
+  [PASSOU] Entregue pelo parceiro e creditada no GSB
+  [PASSOU] Câmbio MZN -> EUR do GSB aplicado (5000 MZN = 71.94 EUR)
+  [PASSOU] Ordenante debitado no parceiro
+  [PASSOU] Conta GSB inexistente -> recusada pelo GSB e reembolsada pelo parceiro — Recusada pelo GSB (Conta de destino inexistente no Global-Scale Bank); valor devolvido ao ordenante
+
+-- Store-and-forward: região de destino (as duas réplicas do Nó 2) em baixo --
+  [PASSOU] Nó 2 em baixo -> mensagem fica na OUTBOX do parceiro (já debitada no parceiro) — HTTP 503 Nó 2 — Europa indisponível: ConnectTimeout; tente novamente mais tarde
+  [PASSOU] Outbox reentregou quando o Nó 2 voltou; Carlos creditado (1000 MZN = 14.39 EUR)
+
+-- Segurança do canal interbancário --
+  [PASSOU] Assinatura HMAC inválida -> 401 (nada creditado) — Assinatura HMAC-SHA256 inválida
+  [PASSOU] Mensagem com 1 h (fora da janela anti-replay) -> 401 — Mensagem fora da janela temporal permitida (anti-replay)
+  [PASSOU] Reenvio de uma transferência já entregue é idempotente (sem novo crédito)
+  [PASSOU] Java recusa TRY com JWT de CLIENTE (403) — só SERVICE — <error><message>Perfil CLIENT sem permissão para esta operação</message></error>
+  [PASSOU] Java recusa pedidos sem JWT (401)
+
+-- Parceiro indisponível > 2 min: a reserva TCC expira -> estorno no GSB (demora ~2 min) --
+  [PASSOU] Débito feito e CONFIRM pendente
+  [PASSOU] Enquanto o parceiro está indisponível o GSB mantém o débito e continua a tentar o CONFIRM — reserva expirou ao fim de 124 s
+  compensada em 128 s — Banco parceiro não confirmou (EXPIRED: Não é possível confirmar: transferência EXPIRED). Valor (incl. comissão) devolvido à conta.
+  [PASSOU] Reserva expirou no parceiro e o GSB estornou montante + comissão — Banco parceiro não confirmou (EXPIRED: Não é possível confirmar: transferência EXPIRED). Valor (incl. comissão) devolvido à conta.
+  [PASSOU] Parceiro não creditou (sem reserva pendente)
+
+-- Reconciliação e liquidação --
+  {'MATCHED': 10, 'MISMATCH': 0, 'IN_FLIGHT': 0, 'PARTNER_ONLY': 0} · liquidação [{'currency': 'EUR', 'gsb_owes_partner': '161.50', 'partner_owes_gsb': '0.00', 'net': '-161.50'}, {'currency': 'MZN', 'gsb_owes_partner': '0.00', 'partner_owes_gsb': '6000.00', 'net': '6000.00'}]
+  [PASSOU] Livros do GSB e do parceiro consistentes (0 divergências) — {"MATCHED": 10, "MISMATCH": 0, "IN_FLIGHT": 0, "PARTNER_ONLY": 0}
+  [PASSOU] Posição líquida calculada por moeda (EUR a pagar, MZN a receber)
+  [PASSOU] Relatório de reconciliação no NFS, legível pelos 3 nós — reports/2026/11/20/reconciliacao-142647.json
+  [PASSOU] Auditoria regista a rede interbancária (categoria INTERBANK) — 50 registos
+
+  (saldo da Ana reposto para 1040.08 EUR)
+
+== 09_banco_parceiro: 48/48 verificações passaram ==
+
+======================================================================
+>> test_10_alta_disponibilidade.py
+======================================================================
+== Teste 10: alta disponibilidade (redundância e failover automático) ==
+
+-- 1. Topologia e replicação --
+  EUROPE: primária=node2-db réplica síncrona=['node2-db-b'] apps={'node2-europe': 'UP', 'node2-europe-b': 'UP'}
+  [PASSOU] EUROPE: uma primária, uma réplica SÍNCRONA e as duas aplicações activas
+  AMERICA: primária=node3-db réplica síncrona=['node3-db-b'] apps={'node3-america': 'UP', 'node3-america-b': 'UP'}
+  [PASSOU] AMERICA: uma primária, uma réplica SÍNCRONA e as duas aplicações activas
+  [PASSOU] Transferência replicada: saldos IGUAIS na primária e na réplica (leitura directa das duas BD) — GSB-US-200001=720.40,GSB-US-200002=3739.86,GSB-US-200003=0.00
+  [PASSOU] A réplica recusa escritas (hot standby, só leitura)
+
+-- 2. Falha da zona da PRIMÁRIA: docker compose stop node3-america node3-db --
+  HTTP 201 COMMITTED em 14.4 s — ok
+  [PASSOU] Transferência para a América FEITA com a zona node3-america/node3-db em baixo — 14.4 s
+  [PASSOU] Failover automático: node3-db-b promovida a PRIMÁRIA — sem primária durante 6.2 s
+  [PASSOU] Nenhum dado perdido (saldo do Bruno = anterior + crédito novo)
+  [PASSOU] Failover registado (ha_events, alertas, auditoria) — AMERICA: failover automático — node3-db-b promovida a PRIMÁRIA (sem primária durante 6.2s; promoção em 166 ms,
+
+-- 2b. A zona volta: docker compose start node3-america node3-db --
+  [PASSOU] node3-db regressou como RÉPLICA síncrona de node3-db-b (sem split-brain)
+  [PASSOU] Dados iguais nas duas instâncias após a ressincronização
+
+-- 3. Falha da zona da PRIMÁRIA: docker compose stop node3-america-b node3-db-b --
+  HTTP 201 COMMITTED em 20.5 s — ok
+  [PASSOU] Transferência para a América FEITA com a zona node3-america-b/node3-db-b em baixo — 20.5 s
+  [PASSOU] Failover automático: node3-db promovida a PRIMÁRIA — sem primária durante 10.4 s
+  [PASSOU] Nenhum dado perdido (saldo do Bruno = anterior + crédito novo)
+  [PASSOU] Failover registado (ha_events, alertas, auditoria) — AMERICA: failover automático — node3-db promovida a PRIMÁRIA (sem primária durante 10.4s; promoção em 368 ms, 
+
+-- 3b. A zona volta: docker compose start node3-america-b node3-db-b --
+  [PASSOU] node3-db-b regressou como RÉPLICA síncrona de node3-db (sem split-brain)
+  [PASSOU] Dados iguais nas duas instâncias após a ressincronização
+
+-- 5. Réplica em baixo: docker compose stop node3-db-b --
+  [PASSOU] A primária continua a aceitar escritas (passa a assíncrona) — 0.2 s
+  [PASSOU] Perda de redundância registada (WARNING)
+  [PASSOU] Réplica de volta e síncrona; replicação de novo SÍNCRONA
+
+-- 6. Split-brain provocado: promover node3-db-b à força (pg_promote) com a primária viva --
+  [FALHOU] Nó 1 detecta duas primárias e mantém node3-db; node3-db-b isolada (só leitura) — PRIMARY
+  [PASSOU] As escritas continuam na primária correcta
+  [PASSOU] node3-db-b reiniciou-se sozinha, foi clonada de novo e voltou como réplica síncrona (auto-reparação)
+
+-- 7. Europa: aplicação da zona A em baixo (docker compose stop node2-europe) --
+  [PASSOU] Depósito na Europa servido pela réplica node2-europe-b
+  [PASSOU] O Nó 1 encaminhou para a réplica B — node2-europe-b
+
+== 10_alta_disponibilidade: 23/24 verificações passaram ==
+
+======================================================================
+RESUMO
+  OK     test_01_comunicacao.py
+  OK     test_02_transferencias.py
+  OK     test_03_seguranca.py
+  OK     test_04_concorrencia.py
+  OK     test_05_tolerancia_falhas.py
+  OK     test_06_nfs_interop.py
+  OK     test_07_administracao.py
+  OK     test_08_depositos_levantamentos.py
+  OK     test_09_banco_parceiro.py
+  FALHA  test_10_alta_disponibilidade.py

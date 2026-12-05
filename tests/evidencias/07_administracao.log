@@ -1,0 +1,35 @@
+# 07_administracao — executado em 2026-11-20 16:22:38
+
+== Teste 7: administração e registo ==
+
+-- Auto-registo de cliente (América) --
+  [PASSOU] Registo cria identidade no Nó 1 e conta no Nó 3 — GSB-US-200003
+  [PASSOU] Email duplicado rejeitado (409)
+  [PASSOU] Palavra-passe fraca rejeitada (422)
+  [PASSOU] Novo cliente vê a sua conta (saldo 0.00 USD)
+
+-- Administrador cria cliente com depósito inicial (Europa) --
+  [PASSOU] Cliente + conta criados com depósito inicial — GSB-EU-100003
+  [PASSOU] Edição do cliente propagada ao Nó 1 e ao nó regional
+
+-- Bloquear / activar utilizador --
+  [PASSOU] Utilizador bloqueado não inicia sessão (403)
+  [PASSOU] Token já emitido deixa de funcionar após bloqueio (401)
+  [PASSOU] Após activação volta a iniciar sessão
+
+-- Painel do administrador --
+  [PASSOU] Dashboard: clientes, contas e transacções — clientes=6 contas=6 tx={'total': 45, 'committed': 25, 'aborted': 20, 'pending': 0, 'cross_region': 41}
+  [PASSOU] GET /api/admin/accounts
+  [PASSOU] GET /api/admin/transactions
+  [PASSOU] GET /api/admin/transactions?status=COMMITTED
+  [PASSOU] GET /api/admin/transactions?status=ABORTED
+  [PASSOU] GET /api/admin/alerts
+  [PASSOU] GET /api/admin/audit
+  [PASSOU] GET /api/admin/users
+  [PASSOU] GET /api/admin/databases
+  [PASSOU] GET /api/admin/nodes
+  [PASSOU] GET /api/admin/nfs/files
+  [PASSOU] GET /api/admin/partner/accounts
+  [PASSOU] GET /api/admin/audit/regional/EUROPE
+
+== 07_administracao: 22/22 verificações passaram ==

@@ -1,0 +1,20 @@
+# 04_concorrencia — executado em 2026-11-20 16:21:24
+
+== Teste 4: concorrência ==
+  Carlos GSB-EU-100002 = 2509.00 EUR | Diana GSB-US-200002 = 1200.00 USD
+
+-- 30 transferências simultâneas de 167.27 EUR (saldo só chega para ~15) --
+  confirmadas=14 rejeitadas=16  débito=2341.78 EUR  crédito=2540.86 USD
+  [PASSOU] Algumas confirmadas e as restantes rejeitadas
+  [PASSOU] Saldo final nunca negativo — 167.22
+  [PASSOU] Nenhum valor ficou reservado (sem transacções 'penduradas')
+  [PASSOU] Débito total = soma das transferências confirmadas — 2341.78 == 2341.78
+  [PASSOU] Crédito total = soma dos valores convertidos confirmados — 2540.86 == 2540.86
+  [PASSOU] Rejeições por falta de saldo têm motivo claro — {'DEBIT: Saldo disponível insuficiente'}
+
+-- 10 pedidos IGUAIS (mesma idempotency_key) em paralelo --
+  [PASSOU] Uma única transacção criada — ids={'117017a7-5441-4020-90c8-03a197a37d8b'}
+  [PASSOU] Débito aplicado uma só vez — 3740.86 -> 3739.86
+  [PASSOU] Registo do coordenador sem duplicados da chave
+
+== 04_concorrencia: 9/9 verificações passaram ==

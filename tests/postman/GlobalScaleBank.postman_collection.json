@@ -1,0 +1,1841 @@
+{
+  "info": {
+    "name": "Global-Scale Bank — API distribuída",
+    "_postman_id": "6c1b0d0a-6f2e-4c8e-9b55-0a1d3c2e4f10",
+    "description": "Colecção de testes do Global-Scale Bank (ISUTC — SDP).\n\nAntes de executar: Settings > Certificates > CA Certificates: active e escolha certificates/ca/ca.crt (ou desactive 'SSL certificate verification' apenas em laboratório).\nExecute as pastas por ordem (Collection Runner). Os tokens são guardados automaticamente em variáveis.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "node1",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "node2",
+      "value": "https://localhost:8444"
+    },
+    {
+      "key": "node3",
+      "value": "https://localhost:8445"
+    },
+    {
+      "key": "legacy",
+      "value": "https://localhost:8446"
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "ana_token",
+      "value": ""
+    },
+    {
+      "key": "bruno_token",
+      "value": ""
+    },
+    {
+      "key": "tx_id",
+      "value": ""
+    },
+    {
+      "key": "idem_key",
+      "value": ""
+    },
+    {
+      "key": "op_id",
+      "value": ""
+    },
+    {
+      "key": "quote_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Estado e comunicação",
+      "item": [
+        {
+          "name": "Nó 1 — health",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Nó 1 UP', () => pm.expect(pm.response.json().status).to.eql('UP'));",
+                  "pm.test('Vê os nós 2 e 3', () => { const c = pm.response.json().cluster; pm.expect(c['node2-europe']).to.eql('UP'); pm.expect(c['node3-america']).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nó 2 — health (directo)",
+          "request": {
+            "method": "GET",
+            "url": "{{node2}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Europa UP com BD em TLS', () => { const b = pm.response.json(); pm.expect(b.region).to.eql('EUROPE'); pm.expect(b.database.tls.ssl).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nó 3 — health (directo)",
+          "request": {
+            "method": "GET",
+            "url": "{{node3}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('América UP', () => pm.expect(pm.response.json().region).to.eql('AMERICA'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Java legado — health (XML)",
+          "request": {
+            "method": "GET",
+            "url": "{{legacy}}/legacy/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Resposta XML UP', () => pm.expect(pm.response.text()).to.include('<status>UP</status>'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Autenticação",
+      "item": [
+        {
+          "name": "Login administrador",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@gsb.local\",\"password\":\"Admin@2026\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 + JWT', () => { pm.response.to.have.status(200); pm.collectionVariables.set('admin_token', pm.response.json().access_token); });",
+                  "pm.test('Perfil ADMIN', () => pm.expect(pm.response.json().user.role).to.eql('ADMIN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente Europa (Ana)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"ana.silva@gsb.local\",\"password\":\"Cliente@2026\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 + JWT', () => { pm.response.to.have.status(200); pm.collectionVariables.set('ana_token', pm.response.json().access_token); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente América (Bruno)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bruno.costa@gsb.local\",\"password\":\"Cliente@2026\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 + JWT', () => { pm.response.to.have.status(200); pm.collectionVariables.set('bruno_token', pm.response.json().access_token); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login com palavra-passe errada",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"ana.silva@gsb.local\",\"password\":\"errada\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registo de cliente",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/auth/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\":\"Cliente Postman\",\"email\":\"postman.{{$timestamp}}@gsb.local\",\"password\":\"Postman2026\",\"region\":\"EUROPE\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 + conta criada na Europa', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().account.account_number).to.match(/^GSB-EU-/); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Cliente — contas e saldos",
+      "item": [
+        {
+          "name": "Minhas contas (Ana)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/accounts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Conta EUR na Europa', () => { const a = pm.response.json()[0]; pm.expect(a.currency).to.eql('EUR'); pm.expect(a.region).to.eql('EUROPE'); });",
+                  "pm.test('Saldo em string decimal', () => pm.expect(pm.response.json()[0].balance).to.match(/^\\d+\\.\\d{2}$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Movimentos (Ana)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/accounts/GSB-EU-100001/movements",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar conta de destino",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/accounts/lookup/GSB-US-200001",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Nome mascarado', () => pm.expect(pm.response.json().holder).to.include('*'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Taxas de câmbio (demo)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/exchange-rates",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Transferências 2PC",
+      "item": [
+        {
+          "name": "Transferir 100 EUR Europa -> América",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('idem_key', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const t = pm.response.json();",
+                  "pm.test('201 COMMITTED', () => { pm.response.to.have.status(201); pm.expect(t.status).to.eql('COMMITTED'); });",
+                  "pm.test('Câmbio aplicado', () => { pm.expect(t.exchange_rate).to.eql('1.085'); pm.expect(t.converted_amount).to.eql('108.50'); });",
+                  "pm.test('2 participantes COMMITTED', () => pm.expect(t.participants.every(p => p.state === 'COMMITTED')).to.be.true);",
+                  "pm.test('SHA-256', () => pm.expect(t.integrity_hash).to.have.lengthOf(64));",
+                  "pm.collectionVariables.set('tx_id', t.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-EU-100001\",\"destination_account\":\"GSB-US-200001\",\"amount\":\"100.00\",\"idempotency_key\":\"{{idem_key}}\",\"description\":\"Postman\"}"
+            }
+          }
+        },
+        {
+          "name": "Repetir o mesmo pedido (idempotência)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200 + mesma transacção', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('tx_id')); pm.expect(pm.response.json().idempotent_replay).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-EU-100001\",\"destination_account\":\"GSB-US-200001\",\"amount\":\"100.00\",\"idempotency_key\":\"{{idem_key}}\",\"description\":\"Postman\"}"
+            }
+          }
+        },
+        {
+          "name": "Montante zero (rejeitado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-EU-100001\",\"destination_account\":\"GSB-US-200001\",\"amount\":\"0\",\"idempotency_key\":\"{{$guid}}\"}"
+            }
+          }
+        },
+        {
+          "name": "Saldo insuficiente (rejeitado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-EU-100001\",\"destination_account\":\"GSB-US-200001\",\"amount\":\"999999.00\",\"idempotency_key\":\"{{$guid}}\"}"
+            }
+          }
+        },
+        {
+          "name": "Debitar conta de outro cliente (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-US-200001\",\"destination_account\":\"GSB-EU-100001\",\"amount\":\"1.00\",\"idempotency_key\":\"{{$guid}}\"}"
+            }
+          }
+        },
+        {
+          "name": "Destino inexistente (ABORTED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('409 ABORTED', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().status).to.eql('ABORTED'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"source_account\":\"GSB-EU-100001\",\"destination_account\":\"GSB-US-299999\",\"amount\":\"1.00\",\"idempotency_key\":\"{{$guid}}\"}"
+            }
+          }
+        },
+        {
+          "name": "Detalhe da transferência",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/transfers/{{tx_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprovativo PDF",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/transfers/{{tx_id}}/receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test('Arquivado no NFS', () => pm.expect(pm.response.headers.get('X-GSB-NFS-Path')).to.include('receipts/'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Histórico de transferências (Ana)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Segurança",
+      "item": [
+        {
+          "name": "Sem token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/accounts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nó 2 valida o JWT de forma independente",
+          "request": {
+            "method": "GET",
+            "url": "{{node2}}/internal/whoami",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('validated_by node2-europe', () => pm.expect(pm.response.json().validated_by).to.eql('node2-europe'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ana tenta ler conta do Bruno no Nó 3 (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{node3}}/api/accounts/GSB-US-200001",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente no painel de admin (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/dashboard",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token adulterado no Nó 2 (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const t = pm.collectionVariables.get('ana_token').split('.');",
+                  "const claims = JSON.parse(atob(t[1].replace(/-/g,'+').replace(/_/g,'/')));",
+                  "claims.role = 'ADMIN';",
+                  "const p = btoa(JSON.stringify(claims)).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');",
+                  "pm.variables.set('forged', t[0] + '.' + p + '.' + t[2]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{node2}}/api/admin/accounts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{forged}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verificar cadeia SHA-256 da auditoria",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/audit/verify",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Cadeia válida', () => pm.expect(pm.response.json().valid).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar integridade da transacção",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/transactions/{{tx_id}}/verify",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Hash igual nos 3 nós', () => pm.expect(pm.response.json().valid).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TLS nas bases de dados",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/databases",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const b = pm.response.json();",
+                  "['central','europe','america'].forEach(k => pm.test('TLS ' + k, () => pm.expect(b[k].tls.ssl).to.be.true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Administração",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/dashboard",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clientes",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/clients",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Contas (agregadas dos 2 nós)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/accounts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transacções pendentes",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/transactions?status=PENDING_ALL",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bloquear conta GSB-EU-100002",
+          "request": {
+            "method": "PATCH",
+            "url": "{{node1}}/api/admin/accounts/GSB-EU-100002",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"BLOCKED\"}"
+            }
+          }
+        },
+        {
+          "name": "Activar conta GSB-EU-100002",
+          "request": {
+            "method": "PATCH",
+            "url": "{{node1}}/api/admin/accounts/GSB-EU-100002",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"ACTIVE\"}"
+            }
+          }
+        },
+        {
+          "name": "Estado dos nós",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/nodes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alertas",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/alerts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Auditoria (SECURITY)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/audit?category=SECURITY",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. NFS e interoperabilidade",
+      "item": [
+        {
+          "name": "Gerar relatório no NFS e ler nos 3 nós",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/admin/reports/generate",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Mesmo SHA-256 nos 3 nós', () => pm.expect(pm.response.json().consistent_across_nodes).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar ficheiros NFS",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/nfs/files",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Validar conta no banco parceiro (Python -> Java XML)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/partner/validate",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\":\"PRT-MZ-500001\",\"holder_name\":\"Eduardo Nhaca\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('valid=true', () => pm.expect(pm.response.json().response.valid).to.eql('true'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Java directo (XML, exige JWT)",
+          "request": {
+            "method": "POST",
+            "url": "{{legacy}}/legacy/validate-account",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/xml"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<validationRequest><accountNumber>PRT-PT-600001</accountNumber><holderName>Gustavo Ferreira</holderName></validationRequest>"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('XML válido', () => pm.expect(pm.response.text()).to.include('<valid>true</valid>'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Depósitos e levantamentos",
+      "item": [
+        {
+          "name": "Canais disponíveis",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/channels",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('3 canais', () => pm.expect(pm.response.json().channels).to.have.lengthOf(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Depósito em numerário",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"DEPOSIT\", \"channel\": \"CASH\", \"amount\": \"50.00\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 COMPLETED', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().status).to.eql('COMPLETED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Depósito via M-Pesa (simulado)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"DEPOSIT\", \"channel\": \"MPESA\", \"amount\": \"20.00\", \"phone\": \"841112233\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const o = pm.response.json();",
+                  "pm.test('201 COMPLETED', () => pm.expect(o.status).to.eql('COMPLETED'));",
+                  "pm.test('Convertido para MZN', () => { pm.expect(o.external_currency).to.eql('MZN'); pm.expect(o.external_amount).to.eql('1390.00'); });",
+                  "pm.collectionVariables.set('op_id', o.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Levantamento para e-Mola (simulado)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"WITHDRAWAL\", \"channel\": \"EMOLA\", \"amount\": \"10.00\", \"phone\": \"861112233\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Levantamento em numerário (código)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"WITHDRAWAL\", \"channel\": \"CASH\", \"amount\": \"5.00\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Código LEV-', () => pm.expect(pm.response.json().withdrawal_code).to.match(/^LEV-/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Número de outro operador (422)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"DEPOSIT\", \"channel\": \"MPESA\", \"amount\": \"5.00\", \"phone\": \"861112233\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Levantamento para número não registado -> estorno",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"type\": \"WITHDRAWAL\", \"channel\": \"MPESA\", \"amount\": \"5.00\", \"phone\": \"841112000\", \"idempotency_key\": \"{{$guid}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('COMPENSATED', () => pm.expect(pm.response.json().status).to.eql('COMPENSATED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Saldo da carteira M-Pesa (simulado)",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/wallet?channel=MPESA&phone=841112233",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('MZN', () => pm.expect(pm.response.json().currency).to.eql('MZN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprovativo do depósito M-Pesa",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/operations/{{op_id}}/receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin — todas as operações",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/operations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Banco parceiro — rede interbancária",
+      "item": [
+        {
+          "name": "Informação do banco parceiro",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/interbank/partner",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('protocolo TCC', () => pm.expect(pm.response.json().protocol).to.include('TCC'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cotação — titular confirmado (MATCH)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/interbank/quote",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"partner_account\": \"PRT-MZ-500001\", \"beneficiary_name\": \"Eduardo Nhaca\", \"amount\": \"10.00\"}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const q = pm.response.json();",
+                  "pm.test('cotação válida e MATCH', () => { pm.expect(q.valid).to.be.true; pm.expect(q.name_check).to.eql('MATCH'); });",
+                  "pm.test('taxa e comissão do parceiro', () => { pm.expect(q.credit_amount).to.eql('692.00'); pm.expect(q.total_debit).to.eql('10.50'); });",
+                  "pm.collectionVariables.set('quote_id', q.quote_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enviar para o banco parceiro (TCC)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/interbank/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"partner_account\": \"PRT-MZ-500001\", \"beneficiary_name\": \"Eduardo Nhaca\", \"amount\": \"10.00\", \"quote_id\": \"{{quote_id}}\", \"idempotency_key\": \"{{$guid}}\", \"description\": \"Postman\"}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('201 COMPLETED', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().status).to.eql('COMPLETED'); });",
+                  "pm.test('referência do parceiro', () => pm.expect(pm.response.json().partner_reference).to.match(/^PRT-REF-/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cotação — nome errado (NO_MATCH)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/client/interbank/quote",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"account_number\": \"GSB-EU-100001\", \"partner_account\": \"PRT-MZ-500001\", \"beneficiary_name\": \"Maria Santos\", \"amount\": \"10.00\"}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('recusada pela verificação do titular', () => { const q = pm.response.json(); pm.expect(q.valid).to.be.false; pm.expect(q.name_check).to.eql('NO_MATCH'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "As minhas transferências interbancárias",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/client/interbank/transfers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('lista com envios', () => pm.expect(pm.response.json().some(t => t.direction === 'OUT')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin — estado do parceiro e journal",
+          "request": {
+            "method": "GET",
+            "url": "{{node1}}/api/admin/interbank/partner",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('journal íntegro', () => pm.expect(pm.response.json().journal.intact).to.eql('true'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin — simular transferência recebida",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/admin/interbank/simulate-inbound",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"from_account\": \"PRT-MZ-500002\", \"to_account\": \"GSB-US-200001\", \"amount\": \"1000.00\", \"description\": \"Postman\"}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('entregue pelo parceiro', () => pm.expect(pm.response.json().partner_transfer.state).to.eql('DELIVERED'));",
+                  "pm.test('creditada no GSB', () => pm.expect(pm.response.json().gsb_transfer.status).to.eql('COMPLETED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin — reconciliar e liquidar",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/admin/interbank/reconcile",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('livros consistentes', () => pm.expect(pm.response.json().consistent).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entrada interbancária sem assinatura (401)",
+          "request": {
+            "method": "POST",
+            "url": "{{node1}}/api/interbank/inbound",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"partner_transfer_id\": \"PRT-TX-0000000001\", \"from_account\": \"PRT-MZ-500001\", \"to_account\": \"GSB-EU-100001\", \"amount\": \"999.00\", \"currency\": \"MZN\"}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('401 sem HMAC válido', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Java — TRY com JWT de cliente (403)",
+          "request": {
+            "method": "POST",
+            "url": "{{legacy}}/legacy/interbank/try",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ana_token}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "<creditTry><transferId>postman-0001</transferId></creditTry>"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/xml"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('403: só o perfil SERVICE', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

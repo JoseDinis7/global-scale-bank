@@ -1,0 +1,111 @@
+{
+  "before": {
+    "ana": {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "account_number": "GSB-EU-100001",
+      "user_id": "11111111-1111-1111-1111-000000000001",
+      "region": "EUROPE",
+      "currency": "EUR",
+      "balance": "1000.00",
+      "reserved": "0.00",
+      "available": "1000.00",
+      "status": "ACTIVE",
+      "created_at": "2026-11-20T14:19:38.716234+00:00",
+      "updated_at": "2026-11-20T14:19:38.716234+00:00"
+    },
+    "bruno": {
+      "id": "bbbbbbbb-0000-0000-0000-000000000001",
+      "account_number": "GSB-US-200001",
+      "user_id": "22222222-2222-2222-2222-000000000001",
+      "region": "AMERICA",
+      "currency": "USD",
+      "balance": "500.00",
+      "reserved": "0.00",
+      "available": "500.00",
+      "status": "ACTIVE",
+      "created_at": "2026-11-20T14:19:38.967237+00:00",
+      "updated_at": "2026-11-20T14:19:38.967237+00:00"
+    }
+  },
+  "transaction": {
+    "id": "5f9762ce-8798-4356-9961-b694e38b663c",
+    "idempotency_key": "demo-61ca4531-6680-41fc-b95f-c7724e9eb394",
+    "initiated_by": "11111111-1111-1111-1111-000000000001",
+    "source_account": "GSB-EU-100001",
+    "source_region": "EUROPE",
+    "destination_account": "GSB-US-200001",
+    "destination_region": "AMERICA",
+    "amount": "100.00",
+    "source_currency": "EUR",
+    "exchange_rate": "1.085",
+    "converted_amount": "108.50",
+    "destination_currency": "USD",
+    "rate_is_demo": true,
+    "description": "Pagamento de serviços",
+    "status": "COMMITTED",
+    "failure_reason": null,
+    "integrity_hash": "4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f",
+    "recovery_attempts": 0,
+    "created_at": "2026-11-20T14:21:10.893718+00:00",
+    "updated_at": "2026-11-20T14:21:11.083842+00:00",
+    "decided_at": "2026-11-20T14:21:10.999306+00:00",
+    "completed_at": "2026-11-20T14:21:11.083842+00:00",
+    "initiated_by_name": "Ana Silva",
+    "initiated_by_email": "ana.silva@gsb.local",
+    "participants": [
+      {
+        "transaction_id": "5f9762ce-8798-4356-9961-b694e38b663c",
+        "role": "DEBIT",
+        "node": "node2-europe",
+        "region": "EUROPE",
+        "account_number": "GSB-EU-100001",
+        "amount": "100.00",
+        "currency": "EUR",
+        "state": "COMMITTED",
+        "last_error": null,
+        "updated_at": "2026-11-20T14:21:11.079317+00:00"
+      },
+      {
+        "transaction_id": "5f9762ce-8798-4356-9961-b694e38b663c",
+        "role": "CREDIT",
+        "node": "node3-america",
+        "region": "AMERICA",
+        "account_number": "GSB-US-200001",
+        "amount": "108.50",
+        "currency": "USD",
+        "state": "COMMITTED",
+        "last_error": null,
+        "updated_at": "2026-11-20T14:21:11.047645+00:00"
+      }
+    ],
+    "idempotent_replay": false
+  },
+  "after": {
+    "ana": {
+      "id": "aaaaaaaa-0000-0000-0000-000000000001",
+      "account_number": "GSB-EU-100001",
+      "user_id": "11111111-1111-1111-1111-000000000001",
+      "region": "EUROPE",
+      "currency": "EUR",
+      "balance": "900.00",
+      "reserved": "0.00",
+      "available": "900.00",
+      "status": "ACTIVE",
+      "created_at": "2026-11-20T14:19:38.716234+00:00",
+      "updated_at": "2026-11-20T14:21:11.059940+00:00"
+    },
+    "bruno": {
+      "id": "bbbbbbbb-0000-0000-0000-000000000001",
+      "account_number": "GSB-US-200001",
+      "user_id": "22222222-2222-2222-2222-000000000001",
+      "region": "AMERICA",
+      "currency": "USD",
+      "balance": "608.50",
+      "reserved": "0.00",
+      "available": "608.50",
+      "status": "ACTIVE",
+      "created_at": "2026-11-20T14:19:38.967237+00:00",
+      "updated_at": "2026-11-20T14:21:11.018125+00:00"
+    }
+  }
+}

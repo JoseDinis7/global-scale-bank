@@ -1,0 +1,44 @@
+# 06_nfs_interop — executado em 2026-11-20 16:22:35
+
+== Teste 6: NFS e interoperabilidade ==
+
+-- NFS: montagem nos três nós --
+  [PASSOU] gsb-node1-central monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+  [PASSOU] gsb-node2-europe monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+  [PASSOU] gsb-node3-america monta nfs.gsb.local:/ (NFSv4) — nfs.gsb.local:/ nfs4
+
+-- NFS: ficheiro criado no Nó 1 é lido pelos Nós 2 e 3 --
+  relatório: reports/2026/11/20/relatorio-142227.json  sha256=3ee84a7bf3c99a90…
+  [PASSOU] node1-central lê o relatório (mesmo SHA-256)
+  [PASSOU] node2-europe lê o relatório (mesmo SHA-256)
+  [PASSOU] node3-america lê o relatório (mesmo SHA-256)
+  [PASSOU] Conteúdo idêntico em todos os nós
+
+-- NFS: ficheiro criado no Nó 3 é visto pelo Nó 1 e pelo Nó 2 --
+  [PASSOU] gsb-node1-central lê ficheiro escrito pelo Nó 3
+  [PASSOU] gsb-node2-europe lê ficheiro escrito pelo Nó 3
+
+-- NFS: escrita concorrente de 3 nós no mesmo ficheiro (flock) --
+  [PASSOU] 600 linhas escritas por 3 nós em simultâneo, nenhuma corrompida — 600 linhas
+
+-- NFS: organização por data e tipo --
+  [PASSOU] Existem ficheiros em audit/AAAA/MM/DD
+  [PASSOU] Existem ficheiros em reports/AAAA/MM/DD
+  [PASSOU] Existem ficheiros em receipts/AAAA/MM/DD
+
+-- Interoperabilidade Python -> Java (XML) --
+  [PASSOU] PRT-MZ-500001: valid=true — Conta válida e activa
+  [PASSOU] PRT-US-700001: valid=false — Conta bloqueada no banco parceiro
+  [PASSOU] PRT-MZ-999999: valid=false — Conta desconhecida no banco parceiro
+  [PASSOU] GSB-EU-100001: valid=false — Conta pertence ao Global-Scale Bank, não ao banco parceiro
+  Pedido XML enviado:  <?xml version="1.0" encoding="UTF-8"?><validationRequest><accountNumber>GSB-EU-100001</accountNumber><holderName>Ana Silva</holderName><requestedBy>node1-central</requestedBy></validationRequest>
+  Resposta XML Java:   <?xml version="1.0" encoding="UTF-8"?><validationResponse><accountNumber>GSB-EU-100001</accountNumber><valid>false</valid><holderNameMatch>false</holderNameMatch><nameCheck></nameC…
+
+-- Interoperabilidade Java -> Python (JSON) --
+  [Java -> Python] POST /api/auth/login -> HTTP 200
+  [Java -> Python] JWT recebido (750 caracteres)
+  [Java -> Python] GET /api/client/accounts -> HTTP 200
+  Resposta JSON: [{"id":"aaaaaaaa-0000-0000-0000-000000000001","account_number":"GSB-EU-100001","user_id":"11111111-1111-1111-1111-000000000001","region":"EUROPE","currency":"EUR","balance":"801.08","reserved":"0.00","available":"801.08","status":"ACTIVE","created_at":"2026-11-20T14:19:38.716234+00:00","updated_at":"2026-11-20T14:22:24.948395+00:00"}]
+  [PASSOU] Cliente Java autentica-se na API Python e lê contas em JSON
+
+== 06_nfs_interop: 18/18 verificações passaram ==

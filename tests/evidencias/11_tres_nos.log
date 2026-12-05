@@ -1,0 +1,45 @@
+# 11_tres_nos — executado em 2026-11-24 01:37:38
+
+== Teste 11: três nós — failover entre regiões, failback e quórum ==
+
+-- A. Os três nós activos --
+  [PASSOU] Quórum etcd 3/3
+  [PASSOU] EUROPE: primária no nó de origem (Nó Europa) e réplica síncrona noutro nó
+  [PASSOU] AMERICA: primária no nó de origem (Nó América) e réplica síncrona noutro nó
+  [PASSOU] AFRICA: primária no nó de origem (Nó África) e réplica síncrona noutro nó
+  [PASSOU] Transferência EUROPE -> AFRICA — 695.00
+  [PASSOU] Transferência AFRICA -> AMERICA — 7.82
+  [PASSOU] Transferência AMERICA -> EUROPE — 9.22
+
+-- AMERICA: desligar o nó america (botão do painel) --
+  transferência EUROPE -> AMERICA: HTTP 201 COMMITTED em 13.5 s
+  [PASSOU] Transferência PARA AMERICA concluída com o nó america desligado — 13.5 s
+  [PASSOU] AMERICA servida temporariamente por outro nó (Nó Europa) — réplica promovida com quórum — época 9
+  [PASSOU] Crédito aplicado na conta de destino
+-- AMERICA: voltar a ligar o nó america --
+  [PASSOU] Failback: AMERICA voltou a ser servida pelo seu nó (Nó América), época 11
+  [PASSOU] AMERICA: dados iguais na primária e na réplica (sem perda nem duplicação)
+
+-- EUROPE: desligar o nó europa (botão do painel) --
+  transferência AMERICA -> EUROPE: HTTP 201 COMMITTED em 20.8 s
+  [PASSOU] Transferência PARA EUROPE concluída com o nó europa desligado — 20.8 s
+  [PASSOU] EUROPE servida temporariamente por outro nó (Nó África) — réplica promovida com quórum — época 5
+-- EUROPE: voltar a ligar o nó europa --
+  [PASSOU] Failback: EUROPE voltou a ser servida pelo seu nó (Nó Europa), época 7
+  [PASSOU] EUROPE: dados iguais na primária e na réplica (sem perda nem duplicação)
+
+-- AFRICA: desligar o nó africa (botão do painel) --
+  transferência EUROPE -> AFRICA: HTTP 201 COMMITTED em 18.3 s
+  [PASSOU] Transferência PARA AFRICA concluída com o nó africa desligado — 18.3 s
+  [PASSOU] AFRICA servida temporariamente por outro nó (Nó América) — réplica promovida com quórum — época 3
+  [PASSOU] Crédito aplicado na conta de destino
+-- AFRICA: voltar a ligar o nó africa --
+  [PASSOU] Failback: AFRICA voltou a ser servida pelo seu nó (Nó África), época 5
+  [PASSOU] AFRICA: dados iguais na primária e na réplica (sem perda nem duplicação)
+
+-- Sem quórum: dois nós desligados (América e África) --
+  [PASSOU] Sem quórum (1 de 3), até a Europa recusa escritas — nenhum nó isolado escreve — HTTP 409 Nó 2 — Europa indisponível: ConnectTimeout — depósito não efectuado
+  [PASSOU] Quórum restabelecido e as três regiões de volta à distribuição normal
+  [PASSOU] Transferências de novo normais
+
+== 11_tres_nos: 24/24 verificações passaram ==

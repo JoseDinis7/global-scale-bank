@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+*.class
+.pytest_cache/
+certificates/*
+!certificates/README.md
+_versao_antiga_sqlite/

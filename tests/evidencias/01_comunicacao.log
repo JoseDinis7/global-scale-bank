@@ -1,0 +1,34 @@
+# 01_comunicacao — executado em 2026-11-20 16:21:09
+
+== Teste 1: comunicação entre os nós ==
+  [PASSOU] Nó 1 (central) responde por HTTPS — ip=172.28.0.10 host=node1-central
+  [PASSOU] Nó 2 (Europa) responde por HTTPS — ip=172.28.0.20 host=node2-europe
+  [PASSOU] Nó 3 (América) responde por HTTPS — ip=172.28.0.30 host=node3-america
+  [PASSOU] Módulo legado Java responde (XML)
+
+-- Resolução DNS interna e IPs fixos (vistos de dentro do Nó 1) --
+  [PASSOU] DNS node1-central -> 172.28.0.10 — 172.28.0.10
+  [PASSOU] DNS node1-db -> 172.28.0.11 — 172.28.0.11
+  [PASSOU] DNS nfs.gsb.local -> 172.28.0.12 — 172.28.0.12
+  [PASSOU] DNS node2-europe -> 172.28.0.20 — 172.28.0.20
+  [PASSOU] DNS node2-db -> 172.28.0.21 — 172.28.0.21
+  [PASSOU] DNS node3-america -> 172.28.0.30 — 172.28.0.30
+  [PASSOU] DNS node3-db -> 172.28.0.31 — 172.28.0.31
+  [PASSOU] DNS legacy-java -> 172.28.0.40 — 172.28.0.40
+
+-- Chamadas HTTPS directas entre contentores --
+  [PASSOU] gsb-node2-europe -> node3-america:8443 (TLS verificado pela CA)
+  [PASSOU] gsb-node3-america -> node1-central:8443 (TLS verificado pela CA)
+  [PASSOU] gsb-node1-central -> node2-europe:8443 (TLS verificado pela CA)
+
+-- Estado dos nós visto pelo coordenador (monitorização) --
+    node2-europe    UP       6.6 ms
+    node2-europe-b  UP       5.4 ms
+    node3-america   UP       4.8 ms
+    node3-america-b UP       4.9 ms
+    legacy-java     UP       3.6 ms
+    node1-db        UP       0 ms
+    nfs-server      UP       0 ms
+  [PASSOU] Monitor vê os nós 2 e 3 UP
+
+== 01_comunicacao: 16/16 verificações passaram ==

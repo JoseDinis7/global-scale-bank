@@ -1,0 +1,48 @@
+# 02_transferencias — executado em 2026-11-20 16:21:12
+
+== Teste 2: transferências distribuídas (2PC) e regras bancárias ==
+  Saldos iniciais: Ana GSB-EU-100001 = 1000.00 EUR | Bruno GSB-US-200001 = 500.00 USD
+
+-- Transferência Europa -> América: 100.00 EUR (Ana -> Bruno) --
+  HTTP 201 estado=COMMITTED taxa=1.085 convertido=108.50 USD
+  [PASSOU] Transferência confirmada (COMMITTED)
+  [PASSOU] Dois participantes em nós diferentes
+  [PASSOU] Ambos os participantes COMMITTED
+  [PASSOU] Câmbio registado (original, taxa demo, convertido)
+  [PASSOU] Hash SHA-256 registado — 4e27c75fd91d693b9ba0efe251cb3491a300461a53e5d979a4a40eb06828939f
+  [PASSOU] Débito na Europa (BD do Nó 2) — 1000.00 -> 900.00 EUR
+  [PASSOU] Crédito na América (BD do Nó 3) — 500.00 -> 608.50 USD
+
+-- Idempotência: repetir exactamente o mesmo pedido --
+  [PASSOU] Repetição devolve a mesma transacção sem novo débito
+  [PASSOU] Saldo inalterado após repetição
+  [PASSOU] Mesma chave com dados diferentes é rejeitada (409) — {'detail': 'idempotency_key já usada noutro pedido'}
+
+-- Transferência América -> Europa: 50.00 USD (Bruno -> Ana) --
+  [PASSOU] USD -> EUR confirmada — 50.00 USD -> 46.08 EUR @ 0.92166
+  [PASSOU] Transferência dentro da Europa (sem câmbio)
+
+-- Regras bancárias --
+  [PASSOU] Rejeita montante zero — O montante deve ser superior a zero
+  [PASSOU] Rejeita montante negativo — O montante deve ser superior a zero
+  [PASSOU] Rejeita 3 casas decimais — O montante só pode ter 2 casas decimais
+  [PASSOU] Rejeita montante não numérico — Montante inválido
+  [PASSOU] Rejeita saldo insuficiente — Saldo disponível insuficiente
+  [PASSOU] Rejeita conta de destino inexistente (regista ABORTED) — Conta de destino inexistente
+  [PASSOU] Rejeita prefixo de conta desconhecido — Conta de destino inexistente (prefixo desconhecido)
+  [PASSOU] Rejeita origem = destino
+  [PASSOU] Rejeita débito de conta de outro cliente (403) — A conta de origem não lhe pertence
+  [PASSOU] Nenhuma regra falhada alterou o saldo
+
+-- Conta bloqueada --
+  [PASSOU] Conta bloqueada não pode transferir
+  [PASSOU] Conta bloqueada não pode receber (ABORTED) — A conta de destino está bloqueada
+  [PASSOU] Após reactivação volta a transferir
+
+-- Comprovativo e verificação de integridade --
+  [PASSOU] Comprovativo PDF descarregado — 3048 bytes
+  [PASSOU] Comprovativo arquivado no NFS — receipts/2026/11/20/comprovativo-5f9762ce-8798-4356-9961-b694e38b663c.pdf
+  [PASSOU] Outro cliente não acede ao comprovativo (403)
+  [PASSOU] SHA-256 igual no coordenador e nos 2 participantes — 2 participantes
+
+== 02_transferencias: 29/29 verificações passaram ==

@@ -1,0 +1,81 @@
+# 09_banco_parceiro — executado em 2026-11-20 16:26:48
+
+== Teste 9: banco parceiro — rede interbancária (TCC, outbox, reconciliação) ==
+
+-- Cotação: Confirmation of Payee, câmbio do parceiro, comissão, AML --
+  HTTP 200 valid=True MATCH 100.00 EUR -> 6920.00 MZN @ 69.200000 comissão=0.50 total=100.50
+  [PASSOU] Cotação válida com titular confirmado (MATCH)
+  [PASSOU] Taxa e montante calculados pelo PARCEIRO (69.20 MZN/EUR) — 6920.00 MZN
+  [PASSOU] Comissão mínima 0.50 EUR; total = montante + comissão
+  [PASSOU] A cotação mostra as mensagens XML trocadas
+  [PASSOU] Só o primeiro nome -> CLOSE_MATCH com sugestão mascarada — Nome semelhante ao do titular (Eduardo N.) — confirme antes de enviar
+  [PASSOU] Nome errado -> NO_MATCH, transferência não permitida — O nome indicado não corresponde ao titular da conta (Confirmation of Payee)
+  [PASSOU] Conta bloqueada no parceiro recusada — Conta bloqueada no banco parceiro
+  [PASSOU] Conta desconhecida no parceiro recusada — Conta desconhecida no banco parceiro
+  [PASSOU] Formato de conta inválido -> 422 — [{'type': 'string_too_short', 'loc': ['body', 'partner_account'], 'msg': 'String should have at least 8 characters', 'input': 'XYZ-1', 'ctx': {'min_length': 8}}]
+  [PASSOU] Controlo AML do parceiro: 2100 EUR (> 140 000 MZN) retido — Retida pelo controlo de compliance (AML): equivale a 145320.00 MZN, acima do limite automático de 140000 MZN
+  [PASSOU] Cliente não envia a partir da conta de outro cliente (403)
+
+-- Envio GSB -> Parceiro (TCC: TRY -> débito -> CONFIRM) --
+  HTTP 201 COMPLETED ref=PRT-REF-B97D4FCC debitado=100.50 EUR creditado=6920.00 MZN
+  [PASSOU] Transferência interbancária concluída
+  [PASSOU] Conta da Ana debitada em montante + comissão (100.50 EUR)
+  [PASSOU] Conta do Eduardo no parceiro creditada em 6920.00 MZN
+  [PASSOU] Hash SHA-256 da mensagem registado
+  [PASSOU] Extracto regional mostra a transferência para o parceiro — Transferência para o Banco Parceiro (PRT-MZ-500001) — 6920.00 MZN @ 69.20000000, inclui comissão
+  [PASSOU] Repetição (mesma idempotency_key) devolve a mesma transferência sem novo débito
+  [PASSOU] Cotação só pode ser usada uma vez (nova chave, mesma cotação -> recusada sem débito) — Recusada pelo banco parceiro: Cotação inexistente ou expirada — peça nova cotação — nada foi debitado
+  [PASSOU] Mesma moeda (EUR -> conta EUR do parceiro): taxa 1, nome sem acentos/maiúsculas aceite
+
+-- Saldo insuficiente: o débito falha e a reserva no parceiro é CANCELADA --
+  [PASSOU] Cotação indica saldo insuficiente
+  [PASSOU] Transferência rejeitada sem débito — Saldo disponível insuficiente — reserva no parceiro cancelada, nada foi debitado
+  [PASSOU] Nenhum crédito ficou reservado no parceiro (reserva cancelada)
+
+-- Parceiro falha no CONFIRM depois do débito -> recuperação automática --
+  HTTP 202 BANK_DEBITED — Confirmação pendente no banco parceiro (Banco parceiro indisponível para confirmações (falha simulada)); repetida automaticamente até 2026-11-20T14:26:02Z.
+  [PASSOU] Estado BANK_DEBITED (202): débito feito, confirmação pendente
+  [PASSOU] Crédito RESERVADO no parceiro mas ainda não aplicado
+  [PASSOU] Recuperação concluiu o CONFIRM; crédito aplicado exactamente uma vez
+
+-- Parceiro desligado no TRY; journal (event sourcing) sobrevive ao reinício --
+  [PASSOU] Parceiro indisponível no TRY -> FAILED, nada debitado — Banco parceiro (Java) indisponível: ConnectError — nada foi debitado
+  [PASSOU] Cotação com o parceiro desligado -> 503 — Banco parceiro (Java) indisponível: ConnectError
+  [PASSOU] Saldos do parceiro reconstruídos a partir do journal após reinício — {"PRT-MZ-500001": "157612.00", "PRT-MZ-500002": "82000.50", "PRT-PT-600001": "4350.00", "PRT-US-700001": "980.00"}
+  [PASSOU] Journal íntegro (cadeia SHA-256) e com os mesmos eventos — 9 eventos
+
+-- Parceiro -> GSB: outbox + mensagem assinada (HMAC-SHA256) --
+  PRT-TX-081427580D: parceiro DELIVERED · GSB COMPLETED 71.94 EUR @ 0.01438849
+  [PASSOU] Entregue pelo parceiro e creditada no GSB
+  [PASSOU] Câmbio MZN -> EUR do GSB aplicado (5000 MZN = 71.94 EUR)
+  [PASSOU] Ordenante debitado no parceiro
+  [PASSOU] Conta GSB inexistente -> recusada pelo GSB e reembolsada pelo parceiro — Recusada pelo GSB (Conta de destino inexistente no Global-Scale Bank); valor devolvido ao ordenante
+
+-- Store-and-forward: região de destino (as duas réplicas do Nó 2) em baixo --
+  [PASSOU] Nó 2 em baixo -> mensagem fica na OUTBOX do parceiro (já debitada no parceiro) — HTTP 503 Nó 2 — Europa indisponível: ConnectTimeout; tente novamente mais tarde
+  [PASSOU] Outbox reentregou quando o Nó 2 voltou; Carlos creditado (1000 MZN = 14.39 EUR)
+
+-- Segurança do canal interbancário --
+  [PASSOU] Assinatura HMAC inválida -> 401 (nada creditado) — Assinatura HMAC-SHA256 inválida
+  [PASSOU] Mensagem com 1 h (fora da janela anti-replay) -> 401 — Mensagem fora da janela temporal permitida (anti-replay)
+  [PASSOU] Reenvio de uma transferência já entregue é idempotente (sem novo crédito)
+  [PASSOU] Java recusa TRY com JWT de CLIENTE (403) — só SERVICE — <error><message>Perfil CLIENT sem permissão para esta operação</message></error>
+  [PASSOU] Java recusa pedidos sem JWT (401)
+
+-- Parceiro indisponível > 2 min: a reserva TCC expira -> estorno no GSB (demora ~2 min) --
+  [PASSOU] Débito feito e CONFIRM pendente
+  [PASSOU] Enquanto o parceiro está indisponível o GSB mantém o débito e continua a tentar o CONFIRM — reserva expirou ao fim de 124 s
+  compensada em 128 s — Banco parceiro não confirmou (EXPIRED: Não é possível confirmar: transferência EXPIRED). Valor (incl. comissão) devolvido à conta.
+  [PASSOU] Reserva expirou no parceiro e o GSB estornou montante + comissão — Banco parceiro não confirmou (EXPIRED: Não é possível confirmar: transferência EXPIRED). Valor (incl. comissão) devolvido à conta.
+  [PASSOU] Parceiro não creditou (sem reserva pendente)
+
+-- Reconciliação e liquidação --
+  {'MATCHED': 10, 'MISMATCH': 0, 'IN_FLIGHT': 0, 'PARTNER_ONLY': 0} · liquidação [{'currency': 'EUR', 'gsb_owes_partner': '161.50', 'partner_owes_gsb': '0.00', 'net': '-161.50'}, {'currency': 'MZN', 'gsb_owes_partner': '0.00', 'partner_owes_gsb': '6000.00', 'net': '6000.00'}]
+  [PASSOU] Livros do GSB e do parceiro consistentes (0 divergências) — {"MATCHED": 10, "MISMATCH": 0, "IN_FLIGHT": 0, "PARTNER_ONLY": 0}
+  [PASSOU] Posição líquida calculada por moeda (EUR a pagar, MZN a receber)
+  [PASSOU] Relatório de reconciliação no NFS, legível pelos 3 nós — reports/2026/11/20/reconciliacao-142647.json
+  [PASSOU] Auditoria regista a rede interbancária (categoria INTERBANK) — 50 registos
+
+  (saldo da Ana reposto para 1040.08 EUR)
+
+== 09_banco_parceiro: 48/48 verificações passaram ==

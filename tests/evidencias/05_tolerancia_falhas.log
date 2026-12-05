@@ -1,0 +1,61 @@
+# 05_tolerancia_falhas — executado em 2026-11-20 16:22:25
+
+== Teste 5: tolerância a falhas ==
+
+-- A1. Iniciar e confirmar comunicação entre os 3 nós --
+  [PASSOU] node2-europe UP
+  [PASSOU] node3-america UP
+
+-- A2. Transferência Europa -> América com todos os nós activos --
+  [PASSOU] Transferência confirmada
+  [PASSOU] Saldos actualizados nos dois nós
+
+-- A3. Desligar o Nó 3 — réplica A (docker compose stop node3-america) --
+  [PASSOU] Coordenador detecta node3-america como DOWN
+  HTTP 201 estado=COMMITTED em 3937 ms (servida pela réplica B)
+  [PASSOU] REDUNDÂNCIA: a transferência para a América continua a ser feita (réplica node3-america-b)
+  [PASSOU] Alerta WARNING (a outra réplica continua a servir) — não CRITICAL — node3-america ficou indisponível (UP → DOWN): ConnectError — a outra réplica da região continua a servir os pedidos (redundância)
+
+-- A4. Região América INTEIRA em baixo (as duas réplicas da aplicação) --
+  HTTP 409 estado=ABORTED em 5788 ms — Nó 3 — América indisponível: ConnectError — destino inacessível, nenhum valor foi debitado
+  [PASSOU] Transferência rejeitada (ABORTED)
+  [PASSOU] Motivo indica indisponibilidade do Nó 3
+  [PASSOU] NÃO houve débito sem crédito (saldo da origem inalterado) — 887.08
+  [PASSOU] Nenhum valor ficou reservado na origem
+
+-- A5. Disponibilidade parcial: a Europa continua a funcionar --
+  [PASSOU] Cliente da América recebe 503 claro (região em baixo) — Nó 3 — América indisponível: ConnectError. Os seus dados nessa região estão temp
+  [PASSOU] Transferências dentro da Europa continuam a ser processadas
+
+-- A6. Falha registada (alertas, auditoria e NFS) --
+  [PASSOU] Alerta CRITICAL quando a região fica sem réplicas — node3-america-b ficou indisponível (UP → DOWN): ConnectTimeout — região sem réplicas disponíveis
+  [PASSOU] Evento NODE_DOWN na auditoria
+  [PASSOU] Evento NODE_DOWN visível no NFS (lido a partir do Nó 2)
+
+-- A7. Reiniciar o Nó 3 (as duas réplicas) e verificar recuperação/consistência --
+  [PASSOU] Nó 3 volta a UP (duas réplicas)
+  [PASSOU] Saldo do Nó 3 consistente após reinício (dados persistidos) — 612.75
+  [PASSOU] Nova transferência após recuperação confirmada
+  [PASSOU] Alerta de recuperação (UP) registado
+
+-- B. Falha do Nó 3 durante a FASE 2 (COMMIT) --
+  HTTP 202 estado=COMMITTING — Confirmação pendente no participante CREDIT: Nó 3 — América indisponível: Nó temporariamente indisponível (falha simulada no COMMIT)
+  [PASSOU] Transacção fica COMMITTING (decisão gravada, commit pendente)
+  [PASSOU] Origem NÃO debitada enquanto o crédito não for confirmado
+  [PASSOU] Montante fica apenas RESERVADO na origem — 40.00
+  [PASSOU] Recuperação automática concluiu o COMMIT
+  [PASSOU] Débito e crédito aplicados exactamente uma vez
+  [PASSOU] Reserva libertada
+
+-- C. Nó 3 vota NÃO no PREPARE -> ROLLBACK --
+  [PASSOU] Transacção ABORTED — CREDIT: Falha simulada pelo administrador (refuse_prepare)
+  [PASSOU] Participante DEBIT (Europa) também foi abortado — {'DEBIT': 'ABORTED', 'CREDIT': 'ABORTED'}
+  [PASSOU] Reserva da Europa libertada, saldo intacto
+
+-- D. Queda do COORDENADOR com transacção por concluir --
+  [PASSOU] Transacção pendente antes da queda
+  [PASSOU] Coordenador reiniciado concluiu a transacção a partir do log durável
+  [PASSOU] Saldos finais consistentes
+  [PASSOU] Nenhuma transacção pendente no fim — 0 pendentes
+
+== 05_tolerancia_falhas: 33/33 verificações passaram ==

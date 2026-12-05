@@ -1,0 +1,109 @@
+{
+  "jwt_claims_validated_by_node2": {
+    "validated_by": "node2-europe",
+    "pid": 12,
+    "claims": {
+      "iss": "gsb-node1-central",
+      "aud": "global-scale-bank",
+      "sub": "11111111-1111-1111-1111-000000000001",
+      "role": "CLIENT",
+      "name": "Ana Silva",
+      "email": "ana.silva@gsb.local",
+      "region": "EUROPE",
+      "iat": 1795184473,
+      "nbf": 1795184473,
+      "exp": 1795188073,
+      "jti": "b1013ed1-0744-474f-ace8-32e8534bfd63"
+    }
+  },
+  "api_tls": {
+    "version": "TLSv1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "subject": [
+      [
+        [
+          "countryName",
+          "MZ"
+        ]
+      ],
+      [
+        [
+          "organizationName",
+          "Global-Scale Bank"
+        ]
+      ],
+      [
+        [
+          "commonName",
+          "node1"
+        ]
+      ]
+    ],
+    "subjectAltName": [
+      [
+        "DNS",
+        "node1-central"
+      ],
+      [
+        "DNS",
+        "node1.gsb.local"
+      ],
+      [
+        "DNS",
+        "localhost"
+      ],
+      [
+        "IP Address",
+        "127.0.0.1"
+      ],
+      [
+        "IP Address",
+        "172.28.0.10"
+      ]
+    ],
+    "issuer": [
+      [
+        [
+          "countryName",
+          "MZ"
+        ]
+      ],
+      [
+        [
+          "organizationName",
+          "Global-Scale Bank"
+        ]
+      ],
+      [
+        [
+          "organizationalUnitName",
+          "ISUTC SDP"
+        ]
+      ],
+      [
+        [
+          "commonName",
+          "GSB Root CA (demo)"
+        ]
+      ]
+    ]
+  },
+  "db_tls": {
+    "central": {
+      "ssl": true,
+      "tls_version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384"
+    },
+    "europe": {
+      "ssl": true,
+      "tls_version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384"
+    },
+    "america": {
+      "ssl": true,
+      "tls_version": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384"
+    }
+  },
+  "db_plaintext_attempt": "psql: error: connection to server at \"node2-db\" (172.28.0.21), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host \"172.28.0.21\", user \"gsb_europe\", database \"gsb_europe\", no encryption"
+}

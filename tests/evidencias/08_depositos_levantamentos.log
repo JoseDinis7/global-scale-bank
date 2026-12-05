@@ -1,0 +1,81 @@
+# 08_depositos_levantamentos — executado em 2026-11-20 16:23:59
+
+== Teste 8: depósitos e levantamentos ==
+
+-- Numerário (balcão/ATM) --
+  [PASSOU] Depósito em numerário concluído — 1001.08
+  [PASSOU] Saldo creditado
+  [PASSOU] Levantamento em numerário gera código para o balcão/ATM — LEV-00856096
+  [PASSOU] Saldo debitado
+
+-- Depósito a partir do M-Pesa (simulado) --
+  HTTP 201 COMPLETED — 100.00 EUR = 6950.00 MZN @ 69.5 ref=MPC5C72DCFE96
+  [PASSOU] Depósito M-Pesa concluído
+  [PASSOU] Conversão EUR→MZN registada (taxa demo 69.5)
+  [PASSOU] Carteira M-Pesa debitada em MZN
+  [PASSOU] Conta creditada em EUR
+  [PASSOU] Referência do operador registada
+
+-- Levantamento para o e-Mola (simulado) --
+  [PASSOU] Levantamento e-Mola concluído — EMP3AB6F1EF98
+  [PASSOU] Carteira e-Mola creditada (30 EUR = 2085 MZN)
+  [PASSOU] Conta debitada
+
+-- Conta em USD (América): M-Pesa usa a taxa USD→MZN --
+  [PASSOU] Depósito M-Pesa numa conta do Nó 3 — 10.00 USD = 639.00 MZN
+
+-- Validações --
+  [PASSOU] Número e-Mola rejeitado no canal M-Pesa (422) — O número 863370512 não é M-Pesa (prefixos 84 ou 85)
+  [PASSOU] Número com algarismos insuficientes rejeitado
+  [PASSOU] M-Pesa sem número rejeitado
+  [PASSOU] Montante acima do limite rejeitado — Montante acima do limite por operação (100000)
+  [PASSOU] Levantamento acima do saldo rejeitado
+  [PASSOU] Montante zero rejeitado
+  [PASSOU] Acima do limite por operação da carteira (152 900 MZN > 150 000) rejeitado — Equivale a 152900.00 MZN: acima do limite da carteira (150000.00 MZN, simulado)
+  [PASSOU] Saldo insuficiente na carteira (69 500 MZN) -> rejeitado sem alterar a conta — Saldo insuficiente na carteira M-Pesa (simulado)
+  [PASSOU] Cliente não opera na conta de outro cliente (403)
+
+-- Idempotência --
+  [PASSOU] Repetição devolve a mesma operação
+  [PASSOU] Depósito aplicado uma só vez
+
+-- Saga: operador não regista o número no levantamento -> estorno --
+  [PASSOU] Levantamento revertido (COMPENSATED) — M-Pesa: Número 84*****00 não registado no M-Pesa (simulado). Valor devolvido à conta (estorno).
+  [PASSOU] Valor devolvido à conta (saldo igual ao inicial)
+  [PASSOU] Extracto mostra levantamento e estorno
+
+-- Saga: operador indisponível no depósito --
+  [PASSOU] Depósito rejeitado sem alterar a conta — Serviço e-Mola temporariamente indisponível (simulado)
+
+-- Saga: banco recusa depois de a carteira pagar -> reembolso --
+  [PASSOU] Depósito compensado (COMPENSATED) — Crédito recusado pelo Nó 2 — Europa: Operação recusada pelo nó regional (recusa simulada). Valor devolvido à carteira.
+  [PASSOU] Carteira reembolsada (saldo igual)
+  [PASSOU] Conta inalterada
+  [PASSOU] Referências de cobrança e reembolso registadas
+
+-- Saga: nó regional cai depois de a carteira pagar -> recuperação para a frente --
+  HTTP 202 PROVIDER_CONFIRMED — Crédito pendente: Nó 2 — Europa indisponível: Nó temporariamente indisponível (falha simulada em depósitos/levantamentos). Será aplicado automaticamente quando o nó voltar.
+  [PASSOU] Depósito fica pendente (202, PROVIDER_CONFIRMED)
+  [PASSOU] Carteira já debitada, conta ainda não
+  [PASSOU] Recuperação automática creditou a conta
+  [PASSOU] Carteira debitada uma única vez
+
+-- Saga: nó indisponível ao debitar um levantamento --
+  [PASSOU] Levantamento incerto resolvido sem débito — Interrompida antes do débito; nada foi debitado
+
+-- 15 levantamentos em paralelo (saldo só chega para alguns) --
+  [PASSOU] Só os que cabem no saldo são aceites — 5 aceites de 15
+  [PASSOU] Saldo final nunca negativo e coerente — 173.33
+  [PASSOU] Saldo reposto com depósito em numerário
+
+-- Integridade, comprovativo e auditoria --
+  [PASSOU] Mensagem adulterada (montante) rejeitada pelo nó regional (422) — Falha de integridade: o hash SHA-256 não corresponde à mensagem
+  [PASSOU] Cliente não chama a API interna (403)
+  [PASSOU] Comprovativo PDF do depósito
+  [PASSOU] Outro cliente não acede ao comprovativo (403)
+  [PASSOU] Administrador vê as operações de todos os clientes
+  [PASSOU] Número de telemóvel completo nunca é exposto
+  [PASSOU] Operações registadas na auditoria central
+  [PASSOU] Operações gravadas na BD do Nó 2 (cash_operations) — 13
+
+== 08_depositos_levantamentos: 48/48 verificações passaram ==

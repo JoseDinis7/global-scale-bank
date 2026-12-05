@@ -1,0 +1,54 @@
+# 03_seguranca — executado em 2026-11-20 16:21:20
+
+== Teste 3: segurança ==
+
+-- Autenticação JWT --
+  [PASSOU] Sem token -> 401 em localhost:8443
+  [PASSOU] Sem token -> 401 em localhost:8444
+  [PASSOU] Sem token -> 401 em localhost:8445
+  [PASSOU] Nó 2 valida sozinho o JWT emitido pelo Nó 1
+  [PASSOU] Nó 3 valida sozinho o JWT emitido pelo Nó 1
+  [PASSOU] Nó 2 rejeita token adulterado (role=ADMIN) -> 401 — token inválido: Signature verification failed
+  [PASSOU] Nó 3 rejeita token adulterado (role=ADMIN) -> 401 — token inválido: Signature verification failed
+  [PASSOU] Nó 1 rejeita token adulterado -> 401
+  [PASSOU] Ataque de confusão de algoritmo (HS256) rejeitado
+  [PASSOU] Token expirado rejeitado — token inválido: Signature has expired
+
+-- Autorização (perfis ADMIN / CLIENT) --
+  [PASSOU] Cliente não acede ao painel de administração (403)
+  [PASSOU] Cliente não lista contas no Nó 2 (403)
+  [PASSOU] Ana não lê a conta do Bruno directamente no Nó 3 (403)
+  [PASSOU] Ana não lê movimentos do Bruno via Nó 1 (403)
+  [PASSOU] Cliente não pode chamar o protocolo 2PC (403)
+  [PASSOU] Administrador acede ao painel (200)
+  [PASSOU] Administrador não usa endpoints de cliente (403)
+
+-- Integridade SHA-256 das mensagens 2PC --
+  [PASSOU] Mensagem adulterada rejeitada pelo participante (422) — Falha de integridade: o hash SHA-256 não corresponde à mensagem
+  [PASSOU] Nenhum valor reservado após mensagem adulterada
+
+-- TLS na API --
+  [PASSOU] HTTP sem TLS não é aceite na porta 8443
+  [PASSOU] API do Nó 1 negociou TLS moderno — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Cliente sem a CA do projecto recusa o certificado
+
+-- TLS nas bases de dados --
+  [PASSOU] Ligação da aplicação à BD central usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Ligação da aplicação à BD europe usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] Ligação da aplicação à BD america usa TLS — TLSv1.3 TLS_AES_256_GCM_SHA384
+  [PASSOU] BD rejeita ligações TCP sem TLS (pg_hba hostnossl reject) — psql: error: connection to server at "node2-db" (172.28.0.21), port 5432 failed: FATAL:  pg_hba.conf rejects connection for host "172.28.0.21", user "gsb_europe", database "gsb_europe", no encryption
+
+-- Palavras-passe e auditoria --
+  [PASSOU] Palavras-passe guardadas como hash PBKDF2-SHA256 + sal
+    admin@gsb.local | pbkdf2_sha256$260000$raxN7qkp-pYlV2Zz-nF
+    ana.silva@gsb.local | pbkdf2_sha256$260000$wlccIp-WbqWTHv3ME_v
+    bruno.costa@gsb.local | pbkdf2_sha256$260000$pCmIt3TcH02V8jROgXe
+  [PASSOU] Cadeia SHA-256 dos registos de auditoria íntegra — 42 registos
+  [PASSOU] Tentativas de acesso indevido registadas na auditoria — 5 eventos SECURITY
+
+-- Sistema legado Java também valida o JWT --
+  [PASSOU] Java rejeita pedido sem JWT (401)
+  [PASSOU] Java rejeita JWT adulterado (401)
+  [PASSOU] Java aceita JWT válido emitido pelo Nó 1 (200)
+
+== 03_seguranca: 32/32 verificações passaram ==
